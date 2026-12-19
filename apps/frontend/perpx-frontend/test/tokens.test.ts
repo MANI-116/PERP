@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
+import { TOKENS } from "@/lib/tokens";
+
 /**
  * The design spec is the source of truth for colour tokens. This test fails
  * if globals.css drifts from the token table in DESIGN.md.
@@ -31,6 +33,12 @@ describe("design tokens", () => {
   for (const [token, hex] of Object.entries(tokens)) {
     it(`should define --color-${token} as ${hex} when the spec says so`, () => {
       expect(cssValue(token)).toBe(hex);
+    });
+  }
+
+  for (const [token, hex] of Object.entries(tokens)) {
+    it(`should give the canvas the same ${token} as the spec`, () => {
+      expect(TOKENS[token as keyof typeof TOKENS]).toBe(hex);
     });
   }
 });

@@ -11,7 +11,7 @@ export type { Candle };
 /**
  * Rolling window kept in memory and rendered.
  */
-const MAX_CANDLES = 360;
+export const MAX_CANDLES = 360;
 
 export type CandleSnapshotHandler = (
   candles: Candle[],
