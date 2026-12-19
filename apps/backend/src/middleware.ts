@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
+import { timingSafeEqual } from 'node:crypto';
 import { config } from '../config';
 export interface CustomJwtResponse extends JwtPayload {
   userId: string;
@@ -41,4 +42,24 @@ export function AuthMiddleWare(
     console.log('error on authentication', error);
     res.status(400).json({ message: 'error on authorization', error });
   }
+}
+
+/**
+ * Guards admin routes with the x-admin-token header. Fails closed: when
+ * ADMIN_TOKEN is not configured every admin request is refused.
+ */
+export function AdminTokenMiddleware(req: Request, res: Response, next: NextFunction) {
+  const expected = process.env.ADMIN_TOKEN;
+  if (!expected) {
+    res.status(503).json({ message: 'admin access is not configured' });
+    return;
+  }
+  const given = req.header('x-admin-token') ?? '';
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    res.status(401).json({ message: 'invalid admin token' });
+    return;
+  }
+  next();
 }

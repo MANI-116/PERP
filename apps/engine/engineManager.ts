@@ -65,8 +65,8 @@ export function engineManager(request: any): EngineResponse | null{
       };
     }
     case 'DELETE_ORDER': {
-      const { orderId, marketId } = request.payload;
-      const response = deleteOrder(orderId, marketId);
+      const { orderId, marketId, userId } = request.payload;
+      const response = deleteOrder({ orderId, marketId, userId });
       return {
         
         event: 'DELETE_ORDER',

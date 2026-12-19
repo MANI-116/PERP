@@ -1,5 +1,5 @@
 import type { Express } from 'express';
-import { AuthMiddleWare } from '../middleware.js';
+import { AdminTokenMiddleware, AuthMiddleWare } from '../middleware.js';
 import { createMarket } from '../handlers/admin.js';
 import { signup, signin } from '../handlers/auth.js';
 import { placeOrder, cancelOrder, onramp } from '../handlers/trade.js';
@@ -27,7 +27,7 @@ export function registerRoutes(app: Express) {
   app.get('/ticker/:marketId', getTicker);
   app.get('/tickers', getTickers);
   // Admin
-  app.post('/admin/market', createMarket);
+  app.post('/admin/market', AdminTokenMiddleware, createMarket);
 
   // Markets
   app.get('/markets', getMarkets);
@@ -41,7 +41,7 @@ export function registerRoutes(app: Express) {
 
   // Trading
   app.post('/order', AuthMiddleWare, placeOrder);
-  app.delete('/order', cancelOrder);
+  app.delete('/order', AuthMiddleWare, cancelOrder);
 
   // Data queries
   app.get('/equity/available', AuthMiddleWare, getEquity);

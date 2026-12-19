@@ -35,23 +35,25 @@ export async function placeOrder(
   }
 }
 
-export async function cancelOrder(
-  req: { body: Record<string, unknown> },
-  res: Response,
-) {
+export async function cancelOrder(req: AuthRequest, res: Response) {
   try {
-    const parsedOrder = deleteOrderSchema.safeParse(req.body);
-    if (parsedOrder.error) {
-      return res.status(400).json(parsedOrder.data);
+    const parsed = deleteOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'invalid cancel request', issues: parsed.error.issues });
     }
-    const response = await responseManager.putRequest({
+    // The requester comes from the session (AuthMiddleWare), never from the body.
+    const userId = req.body.userId as string;
+    const response = (await responseManager.putRequest({
       type: 'DELETE_ORDER',
-      payload: parsedOrder.data,
-    });
+      payload: { ...parsed.data, userId },
+    })) as { success?: boolean; error?: string } | undefined;
 
-    return res.status(204).json(response);
+    if (!response?.success) {
+      return res.status(400).json({ success: false, error: response?.error ?? 'cancel failed' });
+    }
+    return res.status(200).json(response);
   } catch (error) {
-    res.status(500).json({ error: 'internal server error' });
+    return res.status(500).json({ error: 'internal server error' });
   }
 }
 
