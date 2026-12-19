@@ -286,6 +286,8 @@ Downstream consumers need to tolerate duplicate delivery and replay. The matchin
 
 The project contains automated tests around core engine behavior and trading state, including matching, partial fills, cancellation, balances, positions, margin, liquidation safeguards, and recovery behavior.
 
+The rules for writing tests (domain-derived expected values, invariants, no weakening tests to make them pass) are in [docs/testing-strategy.md](docs/testing-strategy.md).
+
 > **Invariant:** The same command sequence should produce the same engine state.
 
 ---

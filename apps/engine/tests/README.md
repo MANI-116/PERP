@@ -1,16 +1,18 @@
 # Test suite
 
+Domain rules, invariants and the no-weakening policy: see [docs/testing-strategy.md](../../../docs/testing-strategy.md).
+
 Tests are organized around core structures, matching scenarios, and integration behavior.
 
 ```bash
 # Entire suite
-bun test apps/tests/
+bun test apps/engine/tests/
 
 # Engine-focused unit tests
-bun test apps/tests/structuresTests/engine.test.ts
+bun test apps/engine/tests/structuresTests/engine.test.ts
 
 # End-to-end/integration coverage
-bun test apps/tests/integration.test.ts
+bun test apps/engine/tests/integration.test.ts
 ```
 
 ## Coverage expectations

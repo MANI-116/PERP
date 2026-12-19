@@ -1,0 +1,174 @@
+# Testing strategy
+
+How PerpX is tested, and the rules every contributor (human or agent) follows.
+Engine-specific coverage notes live in [`apps/engine/tests/README.md`](../apps/engine/tests/README.md).
+
+**Correctness of money comes first.** A green suite that encodes a wrong formula is worse than a red one.
+
+---
+
+## 1. Rules
+
+1. **Tests come from finance, not from the code.** Every expected value is derived by hand from the domain
+   definition and written out in the test as a worked example. A test must never compute its expected value by
+   calling the function under test, or a copy of it.
+2. **Never weaken a test to make it pass.** If a test fails, the code is presumed wrong. A test may only change
+   when it is shown to contradict the domain. Record every such change in the [corrections log](#7-test-corrections-log)
+   with the reasoning, and flag it in the commit message (`test-correction:`).
+3. **Test first.** Write the failing test, watch it fail for the right reason, then write the code.
+4. **One behaviour per test.** Name it `should <outcome> when <condition>`, for example
+   `should liquidate a long when mark falls to the liquidation price`.
+5. **Integers in, integers out.** The engine uses `bigint` with fixed scales. Tests state values in human units
+   through the unit helpers (`usd("98412.5")`, `pct("0.5")`), so the scale is never hand-typed twice.
+6. **Rounding is part of the spec.** Wherever integer division truncates, the test states which way it must round
+   (see [invariant R](#rounding)).
+
+---
+
+## 2. Units (verify before relying on them)
+
+| Quantity | Representation | Source |
+|---|---|---|
+| Price | integer × `ENGINE_PRICE_SCALE` (1e8 per frontend `lib/format.ts`) | **verify against the engine** |
+| Maintenance margin rate (`mmr`) | per-mille: `mmr / 1000` (`Position.MMR_SCALE = 1000n`) | `packages/engine/structures/position.ts` |
+| Fee rate (`takerRate`, `makerRate`) | `rate / market.taxationScale`; engine passes `market.scale` as `taxationScale` | `market.ts` `calculatetax`, `apps/engine/index.ts:101` |
+| Leverage | integer multiple | `orderSchema` |
+
+Known inconsistencies to resolve with tests before any UI shows them:
+
+- `scripts/reset-prod-demo.ts` seeds `mmr: 50n`, which is **5%**. The design assumes 0.5%.
+- Fees: the seed gives `10 / 1_000_000` (0.001%), while the `createMarket` defaults give `5 / 100` (5%). Decide the
+  intended rate, then fix the data, not the formula.
+
+---
+
+## 3. Domain invariants
+
+Each invariant is a test family. Worked examples go in unit tests. Where marked **(P)**, also write a property
+test that loops over generated inputs (seeded PRNG, so failures reproduce).
+
+Notation: entry price `E`, quantity `q`, initial margin `IM`, maintenance rate `m`, mark price `P`,
+side sign `s` (+1 long, −1 short).
+
+### L: Liquidation
+
+- **L1 Definition (P).** The liquidation price `Lp` is the mark price where equity equals maintenance margin:
+  `IM + s·(Lp − E)·q = m·Lp·q`. Solving gives `Lp = (E·q − s·IM) / (q·(1 − s·m))`.
+  Test by substituting the result back into the definition. Do not compare against the implementation's formula.
+- **L2 Side ordering (P).** A long's `Lp` is below `E`. A short's `Lp` is above `E`.
+- **L3 Monotonic in margin (P).** Adding margin moves `Lp` away from `E`. Removing margin moves it closer.
+- **L4 Monotonic in leverage (P).** Higher leverage moves `Lp` closer to `E`.
+- **L5 Opening must be solvent.** Reject any order where `IM ≤ m·E·q`, which is the same as `1/leverage ≤ m`.
+  Such a position would be liquidatable at birth.
+- **L6 Trigger.** The liquidation engine closes a long when `P ≤ Lp` and a short when `P ≥ Lp`, and never before.
+- **L7 One source of truth.** The UI preview and the engine use the same shared function. A test asserts they agree
+  for the same inputs.
+
+### M: Margin and leverage
+
+- **M1** `IM = E·q / leverage`, rounded **up**.
+- **M2 Leverage bounds.** Accepted leverage is `minLeverage ≤ L ≤ maxLeverage(market)`, with
+  `maxLeverage(market) = min(50, floor(1 / (2·m)))`. That keeps initial margin at least twice the maintenance
+  margin at max leverage. Reject everything else with a clear error.
+- **M3 Add margin.** Moves exactly `x` from available to the position. Available never goes negative. Equity is unchanged.
+
+### P: Profit and loss
+
+- **P1 (P)** Unrealized PnL = `s·(P − E)·q`.
+- **P2** Closing `q′ ≤ q` at price `X` realizes `s·(X − E)·q′`, releases `IM·q′/q` of margin, and leaves `E`
+  unchanged for the rest.
+- **P3** Adding to a position sets `E` to the quantity-weighted average entry.
+
+### F: Fees
+
+- **F1** A taker fill pays `notional × takerRate`, and the resting side pays `notional × makerRate`.
+- **F2** Fees are rounded **up** (in the exchange's favour) and are never negative.
+
+### C: Conservation (P)
+
+- **C1** In a closed scenario, the following always add up to the same number:
+  every user's available and locked collateral, plus realized PnL across users, plus fees collected, plus the
+  insurance fund. That total equals the deposits. No money is created or destroyed by matching, closing, funding
+  or liquidation.
+- **C2** Funding is zero-sum between longs and shorts, apart from rounding that goes to the insurance fund.
+
+### O: Orders and ownership
+
+- **O1** Only the owner can cancel an order. Cancelling someone else's order returns an error, and the book is unchanged.
+- **O2 Reduce-only behaviour.** An opposite-side order is trimmed to the unreserved position quantity, so it can
+  never flip a position.
+- **O3** When every unit of a position is reserved by close orders, a new close order is rejected.
+- **O4** Cancelling a close order releases its reserved quantity. Cancelling an opening order releases its locked margin exactly.
+- **O5** An unknown order id returns an error and must not throw out of the engine loop.
+
+### S: Snapshot and recovery
+
+- **S1 (P)** `recover(snapshot(state))` gives the same state, and `snapshot(recover(s)) === s`, with reserved
+  quantities, liquidation prices and margin included.
+
+### Rounding
+
+- **R** Integer division always rounds against the trader and in favour of solvency:
+  - margin required: up
+  - fees: up
+  - a long's liquidation price: up
+  - a short's liquidation price: down
+  - order quantity derived from a USDC amount: down
+
+### U: UI logic (frontend)
+
+- **U1 Amount to quantity.** `qty = floor(amount × leverage / price)` at the market's quantity step. The margin
+  required for `qty` must never exceed `amount`.
+- **U2** PnL text always carries a `+` or `−` sign, never only a colour.
+- **U3** Amber (`liquidation` token) is used only for liquidation prices and positions near them.
+- **U4** Switching Simple and Pro keeps every typed value and never remounts the order card.
+- **U5** Throttled live values update at most every 250 ms, and the last value always wins (nothing dropped at the end).
+- **U6** With `prefers-reduced-motion: reduce`, rolling numbers and chart draw-in are static.
+
+---
+
+## 4. Layers
+
+| Layer | What | Tooling | Where |
+|---|---|---|---|
+| Domain unit | Pure finance functions (liquidation, margin, PnL, fees, qty conversion) | `bun test` | `packages/engine/**/*.test.ts`, `apps/frontend/perpx-frontend/lib/**/*.test.ts` |
+| Engine scenario | Event in, state and events out, through the real engine | `bun test` + existing `tests/scenarios/setup.ts` | `apps/engine/tests/scenarios` |
+| Property | The invariants marked (P) | `bun test` + seeded PRNG helper | next to the unit tests, `*.property.test.ts` |
+| API contract | Route auth, validation and response shape, with a fake response manager | `bun test` | `apps/backend/tests` |
+| Component | Behaviour that matters to money or the design rules (U2–U6) | `bun test` + happy-dom + Testing Library | `apps/frontend/perpx-frontend/**/*.test.tsx` |
+| Browser check | Each screen at 1440 px and 390 px, with reduced motion on | Manual checklist per step, Playwright later | PR description |
+
+---
+
+## 5. Making tests extensible
+
+- **Builders, not literals.** `aMarket().withMmr(pct("0.5"))`, `aPosition().long().entry(usd("100")).qty(2).leverage(10)`.
+  New cases add a line, not a new setup.
+- **Table-driven worked examples.** Each row is one hand-checked example, with the arithmetic in a comment.
+- **Shared invariant helpers.** For example `expectSolventAtOpen(position)` and `expectEquityEqualsMaintenanceAt(lp)`.
+  Any new feature that touches positions calls them.
+- **Seeded PRNG** (`mulberry32(seed)`). Print the seed when a property test fails.
+
+---
+
+## 6. Baseline (2026-12-20, branch `feat/redesign`, commit `20a5df9`)
+
+`apps/engine`: **200 pass, 16 fail**. Every failure is in snapshot or recovery (S1):
+
+- Engine Recovery Integration: restore preserves eventId and liquidationCounters
+- Market Snapshot Recovery: market with position roundtrip; snapshot recover identical
+- Order Lifecycle: multi-level fill sweeps across price levels (market order)
+- Position Accounting Invariants: 4 recovery tests
+- Position invariants checks: 5 recovery tests
+- Position: recover from snapshot; snapshot to recover identical
+- Snapshot Checksum: getSnapshot to createFromSnapshot roundtrip
+
+Each one is triaged as either a code bug (fix the code) or a test that contradicts the domain (log it below).
+
+---
+
+## 7. Test corrections log
+
+| Date | Test | Why the test was wrong (domain reasoning) | Reviewed by |
+|---|---|---|---|
+| | | | |
