@@ -69,7 +69,8 @@ export class Position implements GiveSnapshot, Id {
       markPrice: this.markPrice.toString(),
       mmr: this.mmr.toString(),
       reservedQuantity:this.reservedQuantity.toString(),
-      reservedByOrderId:this.reservedByOrderId.entries().map((entry)=>[entry[0],entry[1].toString])
+      // Array.from, not entries().map(): an iterator serializes to {} and loses every reservation.
+      reservedByOrderId: Array.from(this.reservedByOrderId, ([orderId, qty]) => [orderId, qty.toString()]),
     };
 
     return JSON.stringify(snapshot);

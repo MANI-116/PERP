@@ -331,12 +331,15 @@ export class Engine {
         message: string;
         openingQty: bigint;
         lockedAmount: bigint;
+        /** Worst price a MARKET order may fill at: the price its margin was locked for. */
+        protectionPrice?: bigint;
       } {
 
 
     if (payload.leverage <= 0n) {
       return { success: false, error: 'leverage must be greater than 0' };
     }
+    let protectionPrice: bigint | undefined;
 
     const sameMarketPosition = this.userManager.getPosition(payload.userId, market.marketId);
 
@@ -372,12 +375,13 @@ export class Engine {
           const estimateResult = side === 'SHORT' ? market.getBuyEstimate(5n, 100n) : market.getSellEstimate(5n, 100n);
           if (!estimateResult.success) return { success: false, error: estimateResult.error! };
           const estimatedPrice = estimateResult.estimate!;
+          protectionPrice = estimatedPrice;
           positionSize = payload.qty * estimatedPrice;
         } else {
           positionSize = payload.qty * payload.price;
         }
         //lock safe amount instead of charging less and losing money for the exchange
-        const tax = market.calculatetax(positionSize, 'taker');5
+        const tax = market.calculatetax(positionSize, 'taker');
 
         const initialMargin = positionSize / payload.leverage + tax;
         const lockResponse = this.userManager.lockAmount(payload.userId, initialMargin,payload.orderId);
@@ -390,6 +394,7 @@ export class Engine {
           message: lockResponse.message!,
           openingQty: payload.qty,
           lockedAmount: initialMargin,
+          protectionPrice,
         };
       } else {
         //opposite order
@@ -464,6 +469,7 @@ export class Engine {
           payload.side === 'SHORT' ? market.getBuyEstimate(5n, 100n) : market.getSellEstimate(5n, 100n);
         if (!estimateResult.success) return { success: false, error: estimateResult.error! };
         const estimatedPrice = estimateResult.estimate!;
+        protectionPrice = estimatedPrice;
         positionSize = payload.qty * estimatedPrice;
       } else {
         positionSize = payload.qty * payload.price;
@@ -484,6 +490,7 @@ export class Engine {
         message: lockResponse.message!,
         openingQty: payload.qty,
         lockedAmount: initialMargin,
+        protectionPrice,
       };
     }
   }
@@ -596,7 +603,7 @@ export class Engine {
       return rejectOrderResponse(lockres.error, payload);
     }
 
-    const response = market.orderbook.matchMarketOrder(order) as {
+    const response = market.orderbook.matchMarketOrder(order, lockres.protectionPrice) as {
       event: string;
       payload: any;
     };
@@ -653,9 +660,9 @@ export class Engine {
       }
     }
 
-    if(response.event === "ORDER_FILLED"){
-      this.userManager.releaseLockAmount(order.userId,order.orderId);
-    }
+    // Market orders are immediate-or-cancel: they never rest on the book, so once
+    // matching is done nothing may stay locked for them (filled or not).
+    this.userManager.releaseLockAmount(order.userId,order.orderId);
 
     return filledResponse(response as any, order, market);
   }

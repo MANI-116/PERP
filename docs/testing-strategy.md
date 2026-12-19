@@ -165,6 +165,21 @@ side sign `s` (+1 long, −1 short).
 
 Each one is triaged as either a code bug (fix the code) or a test that contradicts the domain (log it below).
 
+**Triage result: all 16 were code bugs. No test was changed.**
+
+- **15 recovery failures.** `Position.giveSnapshot` serialized `reservedByOrderId` with `entries().map(...)`, which returns an
+  iterator, and an iterator serializes to `{}`. The value also used `toString` without calling it. The schema then rejected the
+  snapshot, so `Position.createFromSnapshot` returned `null` for **every** position. In production, restoring from a snapshot
+  would have lost every open position and its close reservations.
+- **Multi-level market sweep.** A market order locks margin at best price + 5% slippage, but matching walked every level,
+  so the fills could cost more than the locked margin and the engine threw `locked balance logic got skewed`. Fixed with
+  **price protection**: a market order never fills beyond the price it locked margin for. Also, a partially filled market
+  order used to keep margin locked for its unfilled quantity with no way to release it. Market orders are now
+  immediate-or-cancel, and their lock is released once matching completes.
+
+After the fix (commit on `feat/redesign` agent branch): `apps/engine` **226 pass, 0 fail**, with 10 new tests in
+`position.recovery.test.ts`, `scenarios/market-order-protection.test.ts` and `support/support.test.ts`.
+
 ---
 
 ## 7. Test corrections log
