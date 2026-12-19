@@ -1,16 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist } from "next/font/google";
 import "./globals.css";
 import { BackendGate } from "@/components/BackendGate";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -18,21 +14,19 @@ export const metadata: Metadata = {
   description: "Real-time perpetual futures trading with limit and market orders",
 };
 
+/** Matches the `bg` design token so the browser chrome blends with the page. */
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#09090b",
+  themeColor: "#0e1116",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased   text-white`}
-    >
+    <html lang="en" className={`${geistSans.variable} h-full antialiased`}>
       <body>
         <BackendGate>{children}</BackendGate>
       </body>
