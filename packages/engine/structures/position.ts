@@ -1,5 +1,6 @@
 import type { IMarket, OrderSide, PositionState } from '@repo/types';
 import { z } from 'zod';
+import { liquidationPrice } from '@repo/domain';
 import type { Id, GiveSnapshot } from '@repo/types';
 
 export const positionSnapshotSchema = z.object({
@@ -24,7 +25,6 @@ export class Position implements GiveSnapshot, Id {
   public unrealizedPnL: bigint;
   public avgPrice: bigint;
   public liquidationPrice: bigint;
-  private MMR_SCALE = 1000n;
   public reservedQuantity:bigint = 0n;
   private reservedByOrderId = new Map<string,bigint>();
   constructor(
@@ -43,9 +43,18 @@ export class Position implements GiveSnapshot, Id {
     let direction = this.side === 'SHORT' ? 1n : -1n;
     this.unrealizedPnL = (this.markPrice - this.avgPrice) * this.qty * direction * -1n;
 
-    this.liquidationPrice =
-      (this.avgPrice * this.qty * this.MMR_SCALE + this.initialMargin * direction * this.MMR_SCALE) /
-      (this.qty * (this.MMR_SCALE + direction * this.mmr));
+    this.liquidationPrice = this.computeLiquidationPrice();
+  }
+
+  /** Single source of truth shared with the UI preview (@repo/domain, invariant L7). */
+  private computeLiquidationPrice(): bigint {
+    return liquidationPrice({
+      side: this.side,
+      entry: this.avgPrice,
+      qty: this.qty,
+      initialMargin: this.initialMargin,
+      mmr: this.mmr,
+    });
   }
   reduceMargin(amount: bigint) {
     if (this.initialMargin <= amount) {
@@ -191,10 +200,7 @@ export class Position implements GiveSnapshot, Id {
     if (this.qty === 0n || this.state === 'CLOSED') {
       throw new Error('qty is zero,we cannot measure of zero qty or state is closed ');
     }
-    const direction = this.side === 'SHORT' ? 1n : -1n;
-    this.liquidationPrice =
-      (this.avgPrice * this.qty * this.MMR_SCALE + this.initialMargin * direction * this.MMR_SCALE) /
-      (this.qty * (this.MMR_SCALE + direction * this.mmr));
+    this.liquidationPrice = this.computeLiquidationPrice();
   }
 
   setLeverage(leverage: bigint) {}
