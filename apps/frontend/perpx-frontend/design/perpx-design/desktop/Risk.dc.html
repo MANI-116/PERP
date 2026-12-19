@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PerpX risk</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&amp;display=swap">
+<style>
+body{margin:0;background:#0E1116;color:#EEF1F5;font-family:Geist,sans-serif;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+a{color:#EEF1F5;text-decoration:none}a:hover{color:#7FA8F5}
+button,input{font:inherit;color:inherit}button{cursor:pointer;transition:transform .15s,background .25s,color .25s}button:active{transform:scale(.98)}
+:focus-visible{outline:2px solid #7FA8F5;outline-offset:3px}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}li{list-style:none}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:#EEF1F5}
+.roll{transition:transform .6s cubic-bezier(.2,.8,.2,1)}.mv{transition:all .5s cubic-bezier(.2,.8,.2,1)}
+.row:hover{background:#151A21}
+main{animation:up .6s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{opacity:0;transform:translateY(14px)}}
+@keyframes da{from{clip-path:inset(-20px 100% -20px 0)}}@keyframes db{from{clip-path:inset(-20px 100% -20px 0)}}
+@keyframes pulse{from{transform:scale(1);opacity:.5}to{transform:scale(3.6);opacity:0}}
+@keyframes fill{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height:1060px;display:flex;flex-direction:column"><header style="display:flex;flex-wrap:wrap;align-items:center;gap:0 32px;padding:18px clamp(20px,4vw,56px)"><a href="Main.dc.html" aria-label="PerpX home" style="display:flex;align-items:center;gap:1px;font-size:20px;min-height:44px;font-weight:600;letter-spacing:-.02em">Perp<svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" style="margin-top:2px"><path d="M3 17L17 3" stroke="#7FA8F5" stroke-width="2.6"></path><path d="M3 3L17 17" stroke="#EEF1F5" stroke-width="2.6"></path></svg></a><nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:0 28px;margin:0 auto"><a href="Markets.dc.html" style="display:flex;align-items:center;min-height:44px;color:#98A2B0;font-weight:500">Markets</a><a href="Trade.dc.html" style="display:flex;align-items:center;min-height:44px;color:#98A2B0;font-weight:500">Trade</a><a href="Portfolio.dc.html" style="display:flex;align-items:center;min-height:44px;color:#98A2B0;font-weight:500">Portfolio</a><a href="Risk.dc.html" style="display:flex;align-items:center;min-height:44px;color:#EEF1F5;font-weight:500">Risk</a></nav><a href="SignIn.dc.html" aria-label="Test mode. Leave test mode" style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;color:#7FA8F5"><span style="width:7px;height:7px;border-radius:50%;background:#7FA8F5"></span>Test mode</a><a href="Wallet.dc.html" style="display:flex;align-items:center;min-height:44px;font-weight:500">11,128.00&nbsp;USDC</a></header><main style="width:100%;max-width:880px;box-sizing:border-box;margin:0 auto;padding:clamp(20px,4vw,60px) 20px 72px"><div style="text-align:center"><h1 style="font-size:20px;font-weight:500;color:#98A2B0">What if the market crashed?</h1><div style="font-size:clamp(72px,12vw,168px);line-height:1.15;font-weight:500;letter-spacing:-0.035em"><span role="img" aria-label="{{mvA}}" style="display:inline-flex;overflow:hidden;height:1.15em;line-height:1.15em"><sc-for list="{{mv}}" as="c" hint-placeholder-count="8"><span aria-hidden="true" class="roll" style="display:block;height:max-content;white-space:pre;transform:{{c.y}}">{{c.t}}</span></sc-for></span></div><label style="display:block;max-width:560px;margin:10px auto 0"><input aria-label="Move all prices" type="range" min="-20" max="20" step="0.5" value="{{m}}" onChange="{{onM}}"></label><button onClick="{{play}}" style="min-height:48px;padding:0 24px;border-radius:999px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border:0;background:#EEF1F5;color:#0E1116;min-width:180px;margin-top:20px">{{pl}}</button></div>
+<ul style="padding-top:56px"><sc-for list="{{pos}}" as="p" hint-placeholder-count="3"><li class="mv" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(94px,1fr);gap:14px;align-items:center;min-height:80px;border-top:1px solid #20262E"><div><div style="font-size:18px;font-weight:500">{{p.n}}</div><div style="font-size:14px;color:{{p.c}}">{{p.s}}</div></div><div style="position:relative;height:24px"><div style="position:absolute;left:0;right:0;top:11px;height:2px;background:#2A323C"></div><div style="position:absolute;left:0;top:3px;width:2px;height:18px;background:#E3B04B"></div><div class="mv" style="position:absolute;left:{{p.x}};top:4px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:{{p.dc}};transform:{{p.sc}}"></div></div><div class="mv" style="text-align:right;font-size:18px;font-weight:500;color:{{p.tc}}">{{p.t}}</div></li></sc-for></ul>
+<p role="status" style="font-size:clamp(20px,2.2vw,28px);line-height:1.35;text-align:center;text-wrap:balance;max-width:26em;margin:0 auto;padding-top:44px;min-height:4.1em;font-weight:500;letter-spacing:-0.035em;letter-spacing:-.015em">{{sum}}</p><p style="text-align:center;padding-top:20px;color:#98A2B0">The insurance fund holds 4,218,640 test USDC</p></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+state = {m:-8,run:false};
+f(n,d=2){return n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
+sg(n,d=2){return (n>=0?'+':'-')+this.f(Math.abs(n),d);}
+dg(s){return [...s].map(c=>/\d/.test(c)?{t:'0\n1\n2\n3\n4\n5\n6\n7\n8\n9',y:'translateY(-'+c+'0%)'}:{t:c,y:'none'});}
+walk(seed,n,a,b,v){let x=seed,r=()=>{x=(x*16807)%2147483647;return x/2147483647-.5;},w=[0];for(let i=0;i<n;i++)w.push(w[i]+r()*v);return w.map((q,i)=>a+(b-a)*i/n+q-w[n]*i/n);}
+path(a,h,lo,hi){const n=a.length-1,P=a.map((v,i)=>[i*1000/n,(hi-v)/(hi-lo)*h]);let d='M'+P[0][0]+' '+P[0][1].toFixed(1);for(let i=1;i<n;i++)d+='Q'+P[i][0].toFixed(1)+' '+P[i][1].toFixed(1)+' '+((P[i][0]+P[i+1][0])/2).toFixed(1)+' '+((P[i][1]+P[i+1][1])/2).toFixed(1);d+='L1000 '+P[n][1].toFixed(1);return d;}
+still(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return true;}}
+hov(e){const b=e.currentTarget.getBoundingClientRect();this.setState({h:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))});}
+
+play(){cancelAnimationFrame(this.rf);if(this.state.run){this.setState({run:false});return;}if(this.still()){this.setState({m:-15});return;}this.setState({run:true,m:0});const t0=performance.now()+500,go=t=>{const k=Math.max(0,Math.min(1,(t-t0)/5200)),m=-Math.round(30*k*k*(3-2*k))/2;if(m!==this.state.m)this.setState({m});if(k<1)this.rf=requestAnimationFrame(go);else this.setState({run:false});};this.rf=requestAnimationFrame(go);}
+componentWillUnmount(){cancelAnimationFrame(this.rf);}
+
+renderVals() {
+const m=this.state.m,run=this.state.run,out=[],t=(m>0?'+':'')+m.toFixed(1)+'%';let fund=0,lost=0;
+const pos=[['Bitcoin',true,10,.85,97180,98412.5],['Ethereum',false,20,12,3420,3386.4],['Solana',true,25,150,191.2,188.65]].map(([n,L,v,q,e,k])=>{const p=k*(1+m/100),z=L?1:-1,bk=e*(1-z/v),lq=bk/(1-z*.005),dead=(p-lq)*z<=0,pl=(p-e)*z*q,rm=Math.max(0,(p-lq)*z/p*100);if(dead){out.push(n);lost+=e*q/v;fund+=Math.max(0,(bk-p)*z*q);}return {n,s:(L?'Long ':'Short ')+v+'x',c:L?'#45B88D':'#F0757E',x:dead?'0%':Math.max(2,Math.min(97,rm*3.4))+'%',dc:dead?'#E3B04B':'#EEF1F5',sc:dead?'scale(.55)':'none',t:dead?'Liquidated':this.sg(pl),tc:dead?'#E3B04B':pl>=0?'#45B88D':'#F0757E'};});
+const nm=out.length>1?out.slice(0,-1).join(', ')+' and '+out[out.length-1]:out[0];
+return {m,mv:this.dg(t),mvA:t,pos,onM:e=>{cancelAnimationFrame(this.rf);this.setState({m:+e.target.value,run:false});},pl:run?'Stop':'Play a crash',play:()=>this.play(),sum:!out.length?'All three positions survive.':nm+(out.length>1?' are':' is')+' liquidated. You lose '+this.f(lost)+(fund>0?' and the insurance fund covers '+this.f(fund)+'.':', and nobody else pays.')};
+}
+}
+</script>
+</body>
+</html>

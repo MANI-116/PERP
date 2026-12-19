@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log in to PerpX</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&amp;display=swap">
+<style>
+body{margin:0;background:#0E1116;color:#EEF1F5;font-family:Geist,sans-serif;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+a{color:#EEF1F5;text-decoration:none}a:hover{color:#7FA8F5}
+button,input{font:inherit;color:inherit}button{cursor:pointer;transition:transform .15s,background .25s,color .25s}button:active{transform:scale(.98)}
+:focus-visible{outline:2px solid #7FA8F5;outline-offset:3px}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}li{list-style:none}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:#EEF1F5}
+.roll{transition:transform .6s cubic-bezier(.2,.8,.2,1)}.mv{transition:all .5s cubic-bezier(.2,.8,.2,1)}
+.row:hover{background:#151A21}
+main{animation:up .6s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{opacity:0;transform:translateY(14px)}}
+@keyframes da{from{clip-path:inset(-20px 100% -20px 0)}}@keyframes db{from{clip-path:inset(-20px 100% -20px 0)}}
+@keyframes pulse{from{transform:scale(1);opacity:.5}to{transform:scale(3.6);opacity:0}}
+@keyframes fill{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height:820px;display:flex;flex-direction:column"><header style="padding:18px clamp(20px,4vw,56px)"><a href="Main.dc.html" aria-label="PerpX home" style="display:flex;align-items:center;gap:1px;font-size:20px;min-height:44px;font-weight:600;letter-spacing:-.02em">Perp<svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" style="margin-top:2px"><path d="M3 17L17 3" stroke="#7FA8F5" stroke-width="2.6"></path><path d="M3 3L17 17" stroke="#EEF1F5" stroke-width="2.6"></path></svg></a></header><main style="flex:1;display:flex;align-items:center;justify-content:center;padding:24px 20px 90px"><div style="width:100%;max-width:400px"><h1 style="font-size:40px;line-height:1.1;font-weight:500;letter-spacing:-0.035em">Take a look around</h1><p style="font-size:17px;padding:14px 0 28px;color:#98A2B0">The test account is ready to trade, with 25,000 in test USDC.</p><a href="Trade.dc.html" style="min-height:48px;padding:0 24px;border-radius:999px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border:0;background:#EEF1F5;color:#0E1116;width:100%;min-height:54px;font-size:16px">Open the test account</a>
+<button onClick="{{tog}}" aria-expanded="{{open}}" style="min-height:44px;padding:0;background:none;border:0;color:#98A2B0;font-weight:500;text-decoration:underline;text-decoration-color:#566170;text-underline-offset:5px;display:block;margin:18px auto 0">{{togL}}</button><div class="mv" style="display:grid;grid-template-rows:{{gr}};opacity:{{op}};visibility:{{vis}}"><div style="overflow:hidden"><div style="display:flex;flex-direction:column;gap:16px;padding:14px 4px 4px"><label style="display:flex;flex-direction:column;gap:6px">Email<input type="email" value="{{em}}" onChange="{{onE}}" style="width:100%;box-sizing:border-box;min-height:52px;padding:0 16px;background:#151A21;border:1px solid #566170;border-radius:12px;font-size:16px"></label><label style="display:flex;flex-direction:column;gap:6px">Password<input type="text" autocomplete="off" value="{{pw}}" onChange="{{onP}}" style="width:100%;box-sizing:border-box;min-height:52px;padding:0 16px;background:#151A21;border:1px solid #566170;border-radius:12px;font-size:16px"></label><p style="font-size:14px;color:#98A2B0">Filled in with the test credentials. Replace them to use your own account.</p><a href="Trade.dc.html" style="min-height:48px;padding:0 24px;border-radius:999px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;background:none;border:1px solid #566170;color:#EEF1F5;min-height:52px">Log in</a></div></div></div></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+state = {o:false,e:'reviewer@perpx.test',p:'review-perpx'};
+f(n,d=2){return n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
+sg(n,d=2){return (n>=0?'+':'-')+this.f(Math.abs(n),d);}
+dg(s){return [...s].map(c=>/\d/.test(c)?{t:'0\n1\n2\n3\n4\n5\n6\n7\n8\n9',y:'translateY(-'+c+'0%)'}:{t:c,y:'none'});}
+walk(seed,n,a,b,v){let x=seed,r=()=>{x=(x*16807)%2147483647;return x/2147483647-.5;},w=[0];for(let i=0;i<n;i++)w.push(w[i]+r()*v);return w.map((q,i)=>a+(b-a)*i/n+q-w[n]*i/n);}
+path(a,h,lo,hi){const n=a.length-1,P=a.map((v,i)=>[i*1000/n,(hi-v)/(hi-lo)*h]);let d='M'+P[0][0]+' '+P[0][1].toFixed(1);for(let i=1;i<n;i++)d+='Q'+P[i][0].toFixed(1)+' '+P[i][1].toFixed(1)+' '+((P[i][0]+P[i+1][0])/2).toFixed(1)+' '+((P[i][1]+P[i+1][1])/2).toFixed(1);d+='L1000 '+P[n][1].toFixed(1);return d;}
+still(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return true;}}
+hov(e){const b=e.currentTarget.getBoundingClientRect();this.setState({h:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))});}
+
+renderVals() {
+const o=this.state.o;return {open:o,tog:()=>this.setState({o:!o}),togL:o?'Hide email and password':'Use email and password',gr:o?'1fr':'0fr',op:o?1:0,vis:o?'visible':'hidden',em:this.state.e,pw:this.state.p,onE:e=>this.setState({e:e.target.value}),onP:e=>this.setState({p:e.target.value})};
+}
+}
+</script>
+</body>
+</html>

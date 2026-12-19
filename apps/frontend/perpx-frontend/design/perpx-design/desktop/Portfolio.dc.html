@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PerpX portfolio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&amp;display=swap">
+<style>
+body{margin:0;background:#0E1116;color:#EEF1F5;font-family:Geist,sans-serif;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+a{color:#EEF1F5;text-decoration:none}a:hover{color:#7FA8F5}
+button,input{font:inherit;color:inherit}button{cursor:pointer;transition:transform .15s,background .25s,color .25s}button:active{transform:scale(.98)}
+:focus-visible{outline:2px solid #7FA8F5;outline-offset:3px}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}li{list-style:none}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:#EEF1F5}
+.roll{transition:transform .6s cubic-bezier(.2,.8,.2,1)}.mv{transition:all .5s cubic-bezier(.2,.8,.2,1)}
+.row:hover{background:#151A21}
+main{animation:up .6s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{opacity:0;transform:translateY(14px)}}
+@keyframes da{from{clip-path:inset(-20px 100% -20px 0)}}@keyframes db{from{clip-path:inset(-20px 100% -20px 0)}}
+@keyframes pulse{from{transform:scale(1);opacity:.5}to{transform:scale(3.6);opacity:0}}
+@keyframes fill{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height:1120px;display:flex;flex-direction:column"><header style="display:flex;flex-wrap:wrap;align-items:center;gap:0 32px;padding:18px clamp(20px,4vw,56px)"><a href="Main.dc.html" aria-label="PerpX home" style="display:flex;align-items:center;gap:1px;font-size:20px;min-height:44px;font-weight:600;letter-spacing:-.02em">Perp<svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" style="margin-top:2px"><path d="M3 17L17 3" stroke="#7FA8F5" stroke-width="2.6"></path><path d="M3 3L17 17" stroke="#EEF1F5" stroke-width="2.6"></path></svg></a><nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:0 28px;margin:0 auto"><a href="Markets.dc.html" style="display:flex;align-items:center;min-height:44px;color:#98A2B0;font-weight:500">Markets</a><a href="Trade.dc.html" style="display:flex;align-items:center;min-height:44px;color:#98A2B0;font-weight:500">Trade</a><a href="Portfolio.dc.html" style="display:flex;align-items:center;min-height:44px;color:#EEF1F5;font-weight:500">Portfolio</a><a href="Risk.dc.html" style="display:flex;align-items:center;min-height:44px;color:#98A2B0;font-weight:500">Risk</a></nav><a href="SignIn.dc.html" aria-label="Test mode. Leave test mode" style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;color:#7FA8F5"><span style="width:7px;height:7px;border-radius:50%;background:#7FA8F5"></span>Test mode</a><a href="Wallet.dc.html" style="display:flex;align-items:center;min-height:44px;font-weight:500">11,128.00&nbsp;USDC</a></header><main style="width:100%;max-width:960px;box-sizing:border-box;margin:0 auto;padding:clamp(12px,3vw,44px) 20px 72px"><h1 style="font-size:17px;font-weight:500;color:#98A2B0">{{lab}}</h1><div style="font-size:clamp(44px,6vw,84px);line-height:1.15;font-weight:500;letter-spacing:-0.035em"><span role="img" aria-label="{{vaA}}" style="display:inline-flex;overflow:hidden;height:1.15em;line-height:1.15em"><sc-for list="{{va}}" as="c" hint-placeholder-count="8"><span aria-hidden="true" class="roll" style="display:block;height:max-content;white-space:pre;transform:{{c.y}}">{{c.t}}</span></sc-for></span></div><p style="font-size:17px;color:{{gc}}">{{gn}}</p><div onPointerMove="{{onH}}" onPointerLeave="{{offH}}" style="position:relative;height:280px;margin:32px 8px 0 0;touch-action:pan-y"><svg role="img" aria-label="Account value over 30 days" viewBox="0 0 1000 280" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:{{an}} 1.4s cubic-bezier(.2,.8,.2,1)"><path d="{{ar}}" fill="#EEF1F5" opacity=".05"></path><path d="{{ln}}" fill="none" stroke="#EEF1F5" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path></svg><div style="position:absolute;top:-10px;bottom:0;left:{{hx}};width:1px;background:#566170;opacity:{{ho}}"></div><div aria-hidden="true" style="position:absolute;left:{{hx}};top:{{dy}};width:0;height:0"><div style="position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#EEF1F5;animation:pulse 2s ease-out infinite"></div><div style="position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#EEF1F5"></div></div></div>
+<div style="padding-top:22px"><button onClick="{{tog}}" aria-expanded="{{more}}" style="min-height:44px;padding:0;background:none;border:0;color:#98A2B0;font-weight:500;text-decoration:underline;text-decoration-color:#566170;text-underline-offset:5px">{{togL}}</button><div class="mv" style="display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:{{gr}};opacity:{{op}};visibility:{{vis}}"><div style="overflow:hidden"><dl style="max-width:440px;padding:8px 0 4px;font-size:16px"><div style="display:flex;justify-content:space-between;gap:16px;padding:5px 0"><dt style="color:#98A2B0">Test funds added</dt><dd style="font-weight:500">25,000.00</dd></div><div style="display:flex;justify-content:space-between;gap:16px;padding:5px 0"><dt style="color:#98A2B0">Profit from closed trades</dt><dd style="font-weight:500">+162.00</dd></div><div style="display:flex;justify-content:space-between;gap:16px;padding:5px 0"><dt style="color:#98A2B0">Fees</dt><dd style="font-weight:500">-128.16</dd></div><div style="display:flex;justify-content:space-between;gap:16px;padding:5px 0"><dt style="color:#98A2B0">Funding</dt><dd style="font-weight:500">-33.84</dd></div><div style="display:flex;justify-content:space-between;gap:16px;padding:5px 0"><dt style="color:#98A2B0">Profit on open positions</dt><dd style="font-weight:500">+1,068.33</dd></div><div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:12px;border-top:1px solid #566170;font-weight:600"><dt>Account value</dt><dd>26,068.33</dd></div></dl></div></div></div>
+<section style="padding-top:52px"><h2 style="font-size:24px;padding-bottom:12px;font-weight:500;letter-spacing:-0.035em">Past trades</h2><ul><li style="display:flex;justify-content:space-between;align-items:center;min-height:72px;border-top:1px solid #20262E"><div><div style="font-size:18px;font-weight:500">Ethereum</div><div style="font-size:14px;color:#98A2B0">Long 10x, 18 Dec</div></div><div style="font-size:18px;font-weight:500;color:#45B88D">+656.00</div></li><li style="display:flex;justify-content:space-between;align-items:center;min-height:72px;border-top:1px solid #20262E"><div><div style="font-size:18px;font-weight:500">Solana</div><div style="font-size:14px;color:#98A2B0">Long 25x, liquidated, 16 Dec</div></div><div style="font-size:18px;font-weight:500;color:#F0757E">-1,382.00</div></li><li style="display:flex;justify-content:space-between;align-items:center;min-height:72px;border-top:1px solid #20262E"><div><div style="font-size:18px;font-weight:500">Bitcoin</div><div style="font-size:14px;color:#98A2B0">Short 5x, 11 Dec</div></div><div style="font-size:18px;font-weight:500;color:#45B88D">+428.00</div></li><li style="display:flex;justify-content:space-between;align-items:center;min-height:72px;border-top:1px solid #20262E"><div><div style="font-size:18px;font-weight:500">XRP</div><div style="font-size:14px;color:#98A2B0">Long 5x, 4 Dec</div></div><div style="font-size:18px;font-weight:500;color:#45B88D">+460.00</div></li></ul></section></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+state = {h:null,more:false};
+f(n,d=2){return n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
+sg(n,d=2){return (n>=0?'+':'-')+this.f(Math.abs(n),d);}
+dg(s){return [...s].map(c=>/\d/.test(c)?{t:'0\n1\n2\n3\n4\n5\n6\n7\n8\n9',y:'translateY(-'+c+'0%)'}:{t:c,y:'none'});}
+walk(seed,n,a,b,v){let x=seed,r=()=>{x=(x*16807)%2147483647;return x/2147483647-.5;},w=[0];for(let i=0;i<n;i++)w.push(w[i]+r()*v);return w.map((q,i)=>a+(b-a)*i/n+q-w[n]*i/n);}
+path(a,h,lo,hi){const n=a.length-1,P=a.map((v,i)=>[i*1000/n,(hi-v)/(hi-lo)*h]);let d='M'+P[0][0]+' '+P[0][1].toFixed(1);for(let i=1;i<n;i++)d+='Q'+P[i][0].toFixed(1)+' '+P[i][1].toFixed(1)+' '+((P[i][0]+P[i+1][0])/2).toFixed(1)+' '+((P[i][1]+P[i+1][1])/2).toFixed(1);d+='L1000 '+P[n][1].toFixed(1);return d;}
+still(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return true;}}
+hov(e){const b=e.currentTarget.getBoundingClientRect();this.setState({h:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))});}
+
+renderVals() {
+const s=this.state,a=this.w||(this.w=this.walk(4242,60,25000,26068.33,620)),lo=Math.min(...a)-120,hi=Math.max(...a)+120,ln=this.path(a,280,lo,hi),i=s.h==null?60:Math.round(s.h*60),v=a[i],t=this.f(v),d=new Date(2026,10,19+Math.round(i/2)),g=v-25000;
+return {an:'da',ln,ar:ln+'L1000 280L0 280z',va:this.dg(t),vaA:t,lab:s.h==null?'Account value':d.getDate()+' '+['Nov','Dec'][d.getMonth()-10],gn:this.sg(g)+' USDC ('+this.sg(g/250)+'%)',gc:g>=0?'#45B88D':'#F0757E',hx:(i/60*100)+'%',ho:s.h==null?0:1,dy:((hi-v)/(hi-lo)*100)+'%',onH:e=>this.hov(e),offH:()=>this.setState({h:null}),more:s.more,tog:()=>this.setState({more:!s.more}),togL:s.more?'Hide the breakdown':'See how this adds up',gr:s.more?'1fr':'0fr',op:s.more?1:0,vis:s.more?'visible':'hidden'};
+}
+}
+</script>
+</body>
+</html>

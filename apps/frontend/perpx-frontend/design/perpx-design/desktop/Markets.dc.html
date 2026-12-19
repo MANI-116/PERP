@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PerpX markets</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&amp;display=swap">
+<style>
+body{margin:0;background:#0E1116;color:#EEF1F5;font-family:Geist,sans-serif;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+a{color:#EEF1F5;text-decoration:none}a:hover{color:#7FA8F5}
+button,input{font:inherit;color:inherit}button{cursor:pointer;transition:transform .15s,background .25s,color .25s}button:active{transform:scale(.98)}
+:focus-visible{outline:2px solid #7FA8F5;outline-offset:3px}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}li{list-style:none}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:#EEF1F5}
+.roll{transition:transform .6s cubic-bezier(.2,.8,.2,1)}.mv{transition:all .5s cubic-bezier(.2,.8,.2,1)}
+.row:hover{background:#151A21}
+main{animation:up .6s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{opacity:0;transform:translateY(14px)}}
+@keyframes da{from{clip-path:inset(-20px 100% -20px 0)}}@keyframes db{from{clip-path:inset(-20px 100% -20px 0)}}
+@keyframes pulse{from{transform:scale(1);opacity:.5}to{transform:scale(3.6);opacity:0}}
+@keyframes fill{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height:900px;display:flex;flex-direction:column"><header style="display:flex;flex-wrap:wrap;align-items:center;gap:0 32px;padding:18px clamp(20px,4vw,56px)"><a href="Main.dc.html" aria-label="PerpX home" style="display:flex;align-items:center;gap:1px;font-size:20px;min-height:44px;font-weight:600;letter-spacing:-.02em">Perp<svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" style="margin-top:2px"><path d="M3 17L17 3" stroke="#7FA8F5" stroke-width="2.6"></path><path d="M3 3L17 17" stroke="#EEF1F5" stroke-width="2.6"></path></svg></a><nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:0 28px;margin:0 auto"><a href="Markets.dc.html" style="display:flex;align-items:center;min-height:44px;color:#EEF1F5;font-weight:500">Markets</a><a href="Trade.dc.html" style="display:flex;align-items:center;min-height:44px;color:#98A2B0;font-weight:500">Trade</a><a href="Portfolio.dc.html" style="display:flex;align-items:center;min-height:44px;color:#98A2B0;font-weight:500">Portfolio</a><a href="Risk.dc.html" style="display:flex;align-items:center;min-height:44px;color:#98A2B0;font-weight:500">Risk</a></nav><a href="SignIn.dc.html" aria-label="Test mode. Leave test mode" style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;color:#7FA8F5"><span style="width:7px;height:7px;border-radius:50%;background:#7FA8F5"></span>Test mode</a><a href="Wallet.dc.html" style="display:flex;align-items:center;min-height:44px;font-weight:500">11,128.00&nbsp;USDC</a></header><main style="width:100%;max-width:960px;box-sizing:border-box;margin:0 auto;padding:clamp(20px,4vw,56px) 20px 64px"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding-bottom:24px"><h1 style="font-size:40px;line-height:1.1;font-weight:500;letter-spacing:-0.035em">Markets</h1><label style="flex:0 1 240px"><input aria-label="Find a market" placeholder="Find a market" value="{{q}}" onChange="{{onQ}}" style="width:100%;box-sizing:border-box;min-height:52px;padding:0 16px;background:#151A21;border:1px solid #566170;border-radius:12px;font-size:16px;min-height:46px;border-radius:999px"></label></div><ul><sc-for list="{{rows}}" as="r" hint-placeholder-count="8"><li><a class="row mv" href="Trade.dc.html" style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:20px;min-height:76px;padding:0 16px;margin:0 -16px;border-radius:16px"><span style="font-size:18px;font-weight:500">{{r.n}}<span style="display:block;font-size:14px;font-weight:400;color:#98A2B0">{{r.full}}</span></span><svg aria-hidden="true" viewBox="0 0 1000 100" preserveAspectRatio="none" style="width:100%;height:34px;overflow:visible;animation:da 1.2s cubic-bezier(.2,.8,.2,1) {{r.d}} backwards"><path d="{{r.p}}" fill="none" stroke="{{r.c}}" stroke-width="1.8" vector-effect="non-scaling-stroke"></path></svg><span style="text-align:right;font-size:18px;font-weight:500">{{r.ps}}<span style="display:block;font-size:14px;font-weight:400;color:{{r.c}}">{{r.cs}}</span></span></a></li></sc-for></ul><sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p style="padding:24px 0">No market matches that name. Try BTC, ETH or SOL.</p></sc-if></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = {q:''};
+f(n,d=2){return n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
+sg(n,d=2){return (n>=0?'+':'-')+this.f(Math.abs(n),d);}
+dg(s){return [...s].map(c=>/\d/.test(c)?{t:'0\n1\n2\n3\n4\n5\n6\n7\n8\n9',y:'translateY(-'+c+'0%)'}:{t:c,y:'none'});}
+walk(seed,n,a,b,v){let x=seed,r=()=>{x=(x*16807)%2147483647;return x/2147483647-.5;},w=[0];for(let i=0;i<n;i++)w.push(w[i]+r()*v);return w.map((q,i)=>a+(b-a)*i/n+q-w[n]*i/n);}
+path(a,h,lo,hi){const n=a.length-1,P=a.map((v,i)=>[i*1000/n,(hi-v)/(hi-lo)*h]);let d='M'+P[0][0]+' '+P[0][1].toFixed(1);for(let i=1;i<n;i++)d+='Q'+P[i][0].toFixed(1)+' '+P[i][1].toFixed(1)+' '+((P[i][0]+P[i+1][0])/2).toFixed(1)+' '+((P[i][1]+P[i+1][1])/2).toFixed(1);d+='L1000 '+P[n][1].toFixed(1);return d;}
+still(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return true;}}
+hov(e){const b=e.currentTarget.getBoundingClientRect();this.setState({h:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))});}
+
+renderVals() {
+const D=[['BTC','Bitcoin',98412.5,1.40,1],['ETH','Ethereum',3386.4,-.82,2],['SOL','Solana',188.65,-2.31,2],['XRP','XRP',2.356,3.12,4],['BNB','BNB',702.3,.46,2],['DOGE','Dogecoin',.3214,-4.05,4],['AVAX','Avalanche',41.82,1.93,2],['LINK','Chainlink',23.47,5.28,2]],q=this.state.q.trim().toUpperCase();
+const rows=D.filter(r=>(r[0]+' '+r[1].toUpperCase()).includes(q)).map((r,i)=>{const w=this.walk(r[0].charCodeAt(0)*991+i*37+7,32,0,r[3],1.6),lo=Math.min(...w),hi=Math.max(...w);return {n:r[0],full:r[1],ps:this.f(r[2],r[4]),cs:this.sg(r[3])+'%',c:r[3]>0?'#45B88D':'#F0757E',p:this.path(w,100,lo,hi),d:(i*.06)+'s'};});
+return {rows,none:!rows.length,q:this.state.q,onQ:e=>this.setState({q:e.target.value})};
+}
+}
+</script>
+</body>
+</html>
