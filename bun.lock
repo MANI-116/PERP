@@ -39,6 +39,7 @@
       "name": "@repo/backend",
       "dependencies": {
         "@repo/db": "*",
+        "@repo/domain": "*",
         "@repo/types": "*",
         "@types/express": "^5.0.6",
         "@types/ws": "^8.18.1",

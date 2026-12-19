@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSolventAtOpen, maxLeverage, MIN_LEVERAGE } from '@repo/domain';
 import crypto from 'crypto';
 import { UserManager } from './userManager';
 import { MarketManager } from './marketManager';
@@ -336,8 +337,9 @@ export class Engine {
       } {
 
 
-    if (payload.leverage <= 0n) {
-      return { success: false, error: 'leverage must be greater than 0' };
+    const leverageError = validateLeverage(payload.leverage, market.mmr);
+    if (leverageError) {
+      return { success: false, error: leverageError };
     }
     let protectionPrice: bigint | undefined;
 
@@ -760,4 +762,21 @@ function filledResponse(
       
     },
   };
+}
+
+/**
+ * B3 / M2 / L5: the engine is the authority on leverage.
+ * Returns an error message, or null when the leverage is allowed on this market.
+ */
+export function validateLeverage(leverage: bigint, mmr: bigint): string | null {
+  const max = maxLeverage(mmr);
+  if (max < MIN_LEVERAGE) return 'leverage not available: maintenance margin is above 50%';
+  if (leverage < MIN_LEVERAGE || leverage > max) {
+    return `leverage must be between ${MIN_LEVERAGE}x and ${max}x on this market`;
+  }
+  // 1/L > m, written as a position with margin 1 and notional L so it stays exact.
+  if (!isSolventAtOpen({ entry: leverage, qty: 1n, initialMargin: 1n, mmr })) {
+    return `leverage ${leverage}x would be liquidatable at open`;
+  }
+  return null;
 }
