@@ -216,4 +216,4 @@ After the fix (commit on `feat/redesign` agent branch): `apps/engine` **226 pass
 
 | Date | Test | Why the test was wrong (domain reasoning) | Reviewed by |
 |---|---|---|---|
-| | | | |
+| 2026-12-20 | `integration.test.ts` › `GET_CLOSED_POSITIONS` › "returns empty for user with no closed positions" (**removed**) | Not wrong, but obsolete: the feature was removed. The engine deletes positions when they close, so `getClosedPositions` could only ever return open positions (it ignored its `'CLOSED'` argument). The product owner decided there is no closed-position history (only open/closed orders), so the route, handler, engine event, `UserManager.getClosedPositions` and this test were removed together. No assertion was weakened to make code pass. | orchestrator to review |

@@ -16,7 +16,9 @@ export interface CreateMarketRequest{
 }
 export interface DeleteOrderRequest{
     marketId:string,
-    orderId:string
+    orderId:string,
+    /** The requester, from the session. The engine refuses unless it owns the order. */
+    userId:string
 }
 
 

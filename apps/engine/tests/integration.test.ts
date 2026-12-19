@@ -420,20 +420,6 @@ describe("Exchange Global Balance", () => {
   });
 });
 
-// ── GET_CLOSED_POSITIONS ────────────────────────────────
-
-describe("GET_CLOSED_POSITIONS", () => {
-
-  it("returns empty for user with no closed positions", () => {
-    const { userManager } = seededExchange();
-    const res = userManager.getClosedPositions("maker");
-    expect(res.success).toBe(true);
-    if (res.success && res.data) {
-      expect(res.data.positions.length).toBe(0);
-    }
-  });
-});
-
 // ── Market Order Scenarios ──────────────────────────────
 
 describe("Market Order", () => {

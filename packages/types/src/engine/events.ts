@@ -1,5 +1,5 @@
 import type { CreateMarketRequest, CreateOrderRequest, CreateUserRequest, DeleteOrderRequest, GetDepthRequest, GetEquityRequest, GetOiRequest, GetPositionsRequest, RampUserRequest, RestoreSnapshotRequest } from "./request";
-import type { OrderFilledResponse, OrderFilledPartiallyResponse, OrderRejectedResponse, OrderAcceptedResponse, CreateUserResponse, CreateMarketResponse, RampUserResponse, DeleteOrderResponse, OpenPositionsResponse, ClosedPositionsResponse, GetEquityResponse, GetDepthResponse, GetOiResponse, SnapshotEvent, RestoreSnapshotResponse } from "./response";
+import type { OrderFilledResponse, OrderFilledPartiallyResponse, OrderRejectedResponse, OrderAcceptedResponse, CreateUserResponse, CreateMarketResponse, RampUserResponse, DeleteOrderResponse, OpenPositionsResponse, GetEquityResponse, GetDepthResponse, GetOiResponse, SnapshotEvent, RestoreSnapshotResponse } from "./response";
 
 export type EngineEvent = "ORDER_FILLED_PARTIALLY"|"ORDER_FILLED"|"ORDER_ACCEPTED"|"ORDER_REJECTED";
 
@@ -32,7 +32,6 @@ interface EventResponseMap{
     "RAMP_USER":RampUserResponse,
     "DELETE_ORDER":DeleteOrderResponse,
     "GET_OPEN_POSITIONS":OpenPositionsResponse,
-    "GET_CLOSED_POSITIONS":ClosedPositionsResponse,
     "GET_EQUITY":GetEquityResponse,
     "GET_DEPTH":GetDepthResponse,
     "GET_OI":GetOiResponse,
@@ -49,7 +48,6 @@ interface EngineRequestMap{
         "RAMP_USER":RampUserRequest,
         "DELETE_ORDER":DeleteOrderRequest,
         "GET_OPEN_POSITIONS":GetPositionsRequest,
-        "GET_CLOSED_POSITIONS":GetPositionsRequest,
         "GET_EQUITY":GetEquityRequest,
         "GET_DEPTH":GetDepthRequest,
         "GET_OI":GetOiRequest,

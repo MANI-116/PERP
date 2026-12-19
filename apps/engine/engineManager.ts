@@ -4,7 +4,6 @@ import { LiquidationEngine } from './liquidationEngine';
 import { createUser } from './events/createUser';
 import { createMarket } from './events/createMarket';
 import { deleteOrder } from './events/deleteOrder';
-import { getClosedPositions } from './events/getClosedPositions';
 import { getDepth } from './events/getDepth';
 import { getOpenInterest } from './events/getOpenInterest';
 import { getOpenPositions } from './events/getOpenPositions';
@@ -81,16 +80,6 @@ export function engineManager(request: any): EngineResponse | null{
       return {
         
         event: 'GET_OPEN_POSITIONS',
-        eventId: engine.getNextEventId().toString(),
-        payload: response,
-      };
-    }
-    case 'GET_CLOSED_POSITIONS': {
-      const { userId } = request.payload;
-      const response = getClosedPositions(userId);
-      return {
-        
-        event: 'GET_CLOSED_POSITIONS',
         eventId: engine.getNextEventId().toString(),
         payload: response,
       };

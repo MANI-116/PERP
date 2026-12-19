@@ -6,7 +6,6 @@ import { placeOrder, cancelOrder, onramp } from '../handlers/trade.js';
 import {
   getEquity,
   getOpenPositions,
-  getClosedPositions,
   getOpenOrders,
   getAllOrders,
   getFills,
@@ -46,7 +45,6 @@ export function registerRoutes(app: Express) {
   // Data queries
   app.get('/equity/available', AuthMiddleWare, getEquity);
   app.get('/positions/open/:marketId', AuthMiddleWare, getOpenPositions);
-  app.get('/positions/closed/:marketId', AuthMiddleWare, getClosedPositions);
   app.get('/orders/open/:marketId', AuthMiddleWare, getOpenOrders);
   app.get('/orders/:marketId', AuthMiddleWare, getAllOrders);
   app.get('/fills', AuthMiddleWare, getFills);
