@@ -62,7 +62,7 @@ describe("SegmentedToggle", () => {
   });
 
   it("should report the chosen option", () => {
-    const onChange = mock((_: string) => {});
+    const onChange = mock<(value: string) => void>(() => {});
     render(<SegmentedToggle label="View" options={options} value="simple" onChange={onChange} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Pro" }));

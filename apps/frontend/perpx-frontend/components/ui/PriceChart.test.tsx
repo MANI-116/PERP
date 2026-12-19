@@ -90,7 +90,7 @@ describe("PriceChart", () => {
   it("should report the price under the pointer, and null when it leaves", () => {
     restore = mockReducedMotion(false).restore;
     const { factory, engines } = fakeEngineFactory();
-    const onHover = mock((_: number | null) => {});
+    const onHover = mock<(value: number | null) => void>(() => {});
     render(
       <PriceChart
         label="Bitcoin price"

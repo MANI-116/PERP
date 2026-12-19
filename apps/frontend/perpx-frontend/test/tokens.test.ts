@@ -38,7 +38,7 @@ describe("design tokens", () => {
 
   for (const [token, hex] of Object.entries(tokens)) {
     it(`should give the canvas the same ${token} as the spec`, () => {
-      expect(TOKENS[token as keyof typeof TOKENS]).toBe(hex);
+      expect<string>(TOKENS[token as keyof typeof TOKENS]).toBe(hex);
     });
   }
 });
