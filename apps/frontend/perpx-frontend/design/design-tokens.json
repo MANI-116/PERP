@@ -1,0 +1,151 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "$description": "PerpX design tokens. Dark-only trading UI. Source of truth mirrored in app/globals.css @theme. See DESIGN.md for rationale.",
+  "color": {
+    "$type": "color",
+    "surface": {
+      "bg":      { "$value": "#09090b", "$description": "Page background, gutters between panels" },
+      "panel":   { "$value": "#18181b", "$description": "Panels: chart, orderbook, order form, market list" },
+      "inset":   { "$value": "#101216", "$description": "Inputs, segmented controls, anything recessed into a panel" },
+      "inset-hover": { "$value": "#171a1f", "$description": "Hover on an inset control segment" },
+      "raised":  { "$value": "#27272a", "$description": "Row hover, skeletons, chips, menus on a panel" },
+      "overlay": { "$value": "#08090c", "$description": "Chart overlays and scrims (use at 80%)" }
+    },
+    "line": {
+      "subtle": { "$value": "#1d2025", "$description": "Dividers inside a panel" },
+      "strong": { "$value": "#252930", "$description": "Control borders, panel header rule" },
+      "focus":  { "$value": "#41464e", "$description": "Border of a focused field (focus-within)" }
+    },
+    "text": {
+      "strong":   { "$value": "#ffffff", "$description": "Titles, active tab, primary numbers. 17.7:1 on panel" },
+      "default":  { "$value": "#e6e8eb", "$description": "Values, body copy. 14.4:1 on panel" },
+      "secondary":{ "$value": "#c2c7cf", "$description": "Supporting values (fees, margin rows). 10.4:1 on panel" },
+      "muted":    { "$value": "#8b929b", "$description": "Labels, column headers, units, placeholders. 5.6:1 on panel" },
+      "muted-hover": { "$value": "#a0a6ad", "$description": "Hover state of muted text. 7.2:1 on panel" },
+      "disabled": { "$value": "#52525b", "$description": "Disabled controls only (exempt from contrast). Never for readable text" }
+    },
+    "market": {
+      "up":            { "$value": "#0ecb81", "$description": "Buy/long, price up, positive P&L. Text and fill. 8.3:1 on panel" },
+      "up-hover":      { "$value": "#18d98d" },
+      "up-active":     { "$value": "#0cb972" },
+      "on-up":         { "$value": "#000000", "$description": "Text on an up fill. 9.9:1" },
+      "up-tint":       { "$value": "rgba(14, 203, 129, 0.10)", "$description": "Orderbook depth bar, success banner bg" },
+      "up-tint-strong":{ "$value": "rgba(14, 203, 129, 0.15)", "$description": "Orderbook cumulative depth" },
+      "up-volume":     { "$value": "rgba(14, 203, 129, 0.30)", "$description": "Chart volume bars" },
+      "down":            { "$value": "#f23645", "$description": "Sell/short, price down, negative P&L, errors. TEXT only. 4.55:1 on panel" },
+      "down-solid":      { "$value": "#e02a3b", "$description": "Fill for sell buttons so white text passes AA (4.6:1)" },
+      "down-solid-hover":{ "$value": "#f23645" },
+      "on-down":         { "$value": "#ffffff" },
+      "down-tint":       { "$value": "rgba(242, 54, 69, 0.10)", "$description": "Orderbook depth bar, error banner bg" },
+      "down-tint-strong":{ "$value": "rgba(242, 54, 69, 0.15)" },
+      "down-border":     { "$value": "rgba(242, 54, 69, 0.30)", "$description": "Error banner border" },
+      "down-volume":     { "$value": "rgba(242, 54, 69, 0.30)", "$description": "Chart volume bars" }
+    },
+    "action": {
+      "primary":       { "$value": "#e6e8eb", "$description": "Non-trading primary button (log in, sign up, retry)" },
+      "primary-hover": { "$value": "#ffffff" },
+      "on-primary":    { "$value": "#000000" },
+      "focus-ring":    { "$value": "#e6e8eb", "$description": "Keyboard focus outline. Neutral so focus never reads as 'buy'" }
+    },
+    "chart": {
+      "bg":          { "$value": "{color.surface.panel}" },
+      "grid":        { "$value": "rgba(255, 255, 255, 0.025)" },
+      "crosshair":   { "$value": "rgba(255, 255, 255, 0.16)" },
+      "axis-text":   { "$value": "{color.text.muted}", "$description": "Replaces #687386 (3.7:1, fails AA)" },
+      "label-bg":    { "$value": "#151a22" }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "sans": { "$value": ["var(--font-geist-sans)", "ui-sans-serif", "system-ui", "sans-serif"] },
+      "mono": { "$value": ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "monospace"] }
+    },
+    "size": {
+      "$type": "dimension",
+      "caption": { "$value": "12px", "$description": "lineHeight 16px. Timestamps, helper text, badges" },
+      "ui":      { "$value": "13px", "$description": "lineHeight 18px. DEFAULT inside trading panels: rows, labels, inputs, buttons" },
+      "body":    { "$value": "14px", "$description": "lineHeight 20px. Default on non-trading pages: market list, forms, account" },
+      "title":   { "$value": "15px", "$description": "lineHeight 20px, weight 600. Market symbol, panel title on mobile" },
+      "price":   { "$value": "18px", "$description": "lineHeight 24px, weight 600. Headline mark price, page section headings" },
+      "heading": { "$value": "20px", "$description": "lineHeight 28px, weight 600. Balances, page titles" },
+      "display": { "$value": "36px", "$description": "lineHeight 40px, weight 600. Empty/error states only" }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular":  { "$value": 400, "$description": "Values, body" },
+      "medium":   { "$value": 500, "$description": "Labels that need emphasis, active tabs, panel titles" },
+      "semibold": { "$value": 600, "$description": "Buttons, prices, headings" },
+      "bold":     { "$value": 700, "$description": "Wordmark only" }
+    },
+    "tracking": {
+      "$type": "dimension",
+      "tight":   { "$value": "-0.01em", "$description": "Sizes >= 15px" },
+      "label":   { "$value": "0.025em", "$description": "UPPERCASE column headers and stat labels" },
+      "eyebrow": { "$value": "0.16em", "$description": "UPPERCASE status eyebrows (loading, starting backend)" }
+    },
+    "numeric": { "$value": "tabular-nums", "$description": "Required on every price, size, balance, percentage and timer" }
+  },
+  "space": {
+    "$type": "dimension",
+    "$description": "4px grid. Use only these steps.",
+    "0.5": { "$value": "2px",  "$description": "Label-to-value stack" },
+    "1":   { "$value": "4px" },
+    "1.5": { "$value": "6px",  "$description": "Label-to-field gap" },
+    "2":   { "$value": "8px",  "$description": "Gap between workspace panels; inline icon gap" },
+    "3":   { "$value": "12px", "$description": "Dense panel padding (orderbook, banner)" },
+    "4":   { "$value": "16px", "$description": "Standard panel padding (order form, cards)" },
+    "5":   { "$value": "20px", "$description": "Between form groups" },
+    "6":   { "$value": "24px", "$description": "Card padding on auth pages" },
+    "8":   { "$value": "32px", "$description": "Section spacing on non-trading pages" }
+  },
+  "size": {
+    "$type": "dimension",
+    "row-book":      { "$value": "22px", "$description": "Orderbook row min-height" },
+    "control-sm":    { "$value": "32px", "$description": "Chips, timeframe buttons, percent shortcuts" },
+    "control-md":    { "$value": "36px", "$description": "Segmented control (buy/sell)" },
+    "control-lg":    { "$value": "40px", "$description": "Inputs, submit buttons, panel header height" },
+    "control-touch": { "$value": "44px", "$description": "Any control below md breakpoint" },
+    "nav-mobile":    { "$value": "56px", "$description": "+ env(safe-area-inset-bottom)" },
+    "page-max":      { "$value": "1400px" }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm":   { "$value": "4px",  "$description": "Skeleton bars, tiny badges" },
+    "md":   { "$value": "6px",  "$description": "Every control: inputs, buttons, segmented controls" },
+    "lg":   { "$value": "8px",  "$description": "Cards and list items inside a page" },
+    "xl":   { "$value": "12px", "$description": "Workspace panels" },
+    "2xl":  { "$value": "16px", "$description": "Modals, bottom sheets" },
+    "full": { "$value": "9999px", "$description": "Avatars, coin logos, spinners, status dots" }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "none":    { "$value": "none", "$description": "Panels and cards. Elevation comes from surface color, not shadow" },
+    "overlay": { "$value": "0 24px 80px rgba(0, 0, 0, 0.32), 0 0 0 1px #252930", "$description": "Modals, sheets, popovers, chart tooltips" }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "fast": { "$value": "120ms", "$description": "Hover/press color changes" },
+      "base": { "$value": "150ms", "$description": "Tab underline, field border, segmented fill" },
+      "slow": { "$value": "220ms", "$description": "Modal/sheet enter, banner fade-in" }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "out":      { "$value": [0.2, 0, 0, 1], "$description": "Enter and state changes" },
+      "in-out":   { "$value": [0.4, 0, 0.2, 1], "$description": "Sheet drag settle" }
+    }
+  },
+  "z": {
+    "$type": "number",
+    "raised":  { "$value": 10, "$description": "Content above depth bars, sticky headers in a panel" },
+    "nav":     { "$value": 40, "$description": "Mobile nav, trade action bar" },
+    "overlay": { "$value": 50, "$description": "Modals, bottom sheets, scrims" },
+    "toast":   { "$value": 100 }
+  },
+  "breakpoint": {
+    "$type": "dimension",
+    "md": { "$value": "768px",  "$description": "Mobile tabs -> desktop workspace grid" },
+    "lg": { "$value": "1024px", "$description": "Full market banner with all stats" }
+  }
+}

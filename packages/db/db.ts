@@ -2,8 +2,10 @@ import { PrismaClient } from "./generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import dns from "node:dns/promises";
+import { isIP } from "node:net";
 
 async function resolveIPv4Host(hostname: string): Promise<string> {
+  if (isIP(hostname)) return hostname;
   const addresses = await dns.resolve4(hostname);
   if (!addresses.length) throw new Error(`No IPv4 address found for ${hostname}`);
   return addresses[0];

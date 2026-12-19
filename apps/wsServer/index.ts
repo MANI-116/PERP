@@ -112,6 +112,7 @@ while(true){
     for(const streamMsg of streamMessages){
       
         const {id} = streamMsg;
+        try {
 
         const parsed = streamMsg.message;
         let {event, payload, eventId, timestamp} = parsed;
@@ -150,21 +151,11 @@ while(true){
 
            }
 
+              // Persistence of fills (order.filled/state) is owned by dbPoller.
+              // The ws server only broadcasts: writing here raced dbPoller's
+              // order insert (crashing this process) and double-counted fills.
               for(const matchedOrder of matchedOrders){
-                const order = await prisma.order.findUnique({where:{orderId:matchedOrder.orderId}});
-                if(!order) throw new Error("order matched on the non existing order");
-                
-                const updateOrder = await prisma.order.update({
-                    where:{orderId:matchedOrder.orderId},
-                    data:{
-                        filled:{increment:BigInt(matchedOrder.qtyTransfered)},
-                        state:`${order.qty=== order.filled+BigInt(matchedOrder.qtyTransfered) ? "CLOSED":"FILLED" }`
-                    }
-                })
-                console.log("updated the order-",updateOrder);
-
                 candles.candles.push({qty:matchedOrder.qtyTransfered, price: matchedOrder.price})
-              
             }
 
         }
@@ -214,5 +205,10 @@ while(true){
         }
     
         await receiver.xAck("response-stream","websocketserver",id);
+        } catch (error) {
+            // One malformed event must not take down every client's live feed.
+            console.error("[ws] failed to broadcast event", id, error);
+            await receiver.xAck("response-stream","websocketserver",id).catch(() => {});
+        }
     }  
 }

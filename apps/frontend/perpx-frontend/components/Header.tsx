@@ -6,6 +6,7 @@ import type { UserInfo } from "@/providers/userState";
 export interface CustomJwtResponse  {
   userId: string;
   username: string;
+  name?: string;
 }
 
 export async function Header() {
@@ -39,7 +40,7 @@ export async function Header() {
   return (
     <HeaderClient
       initialUser={{
-        name: user.username,
+        name: user.name || user.username,
         isLoggedIn: true,
         userId: user.userId,
       }}

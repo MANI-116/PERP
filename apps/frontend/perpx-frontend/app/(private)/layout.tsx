@@ -37,13 +37,11 @@ export default async function RootLayout({
     
     const passcode = process.env.JWT_PASS;
     
-    console.log("jwt passcode:",passcode);
-    
     if (passcode) {
       const token = cookieStore.get("Authorization")?.value;
       if (token) {
-        const decoded = jwt.verify(token, passcode) as { userId: string; username: string };
-        initialUser = { name: decoded.username, isLoggedIn: true, userId: decoded.userId };
+        const decoded = jwt.verify(token, passcode) as { userId: string; username: string; name?: string };
+        initialUser = { name: decoded.name || decoded.username, isLoggedIn: true, userId: decoded.userId };
       }
     }
   } catch(e) {

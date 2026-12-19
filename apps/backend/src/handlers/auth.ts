@@ -86,7 +86,7 @@ export async function signin(req: Request, res: Response) {
       console.log(' env are not loaded');
       return res.status(500).send({ message: 'internal server error' });
     }
-    const token = jwt.sign({ userId: user.userId, username }, passCode, {
+    const token = jwt.sign({ userId: user.userId, username, name: user.name }, passCode, {
       expiresIn: '1d',
     });
 
@@ -101,6 +101,7 @@ export async function signin(req: Request, res: Response) {
   .json({
     message: "successfull",
     username,
+    name: user.name,
     userId: user.userId,
     token,
   });
@@ -116,6 +117,7 @@ export async function signin(req: Request, res: Response) {
   .json({
     message: "successfull",
     username,
+    name: user.name,
     userId: user.userId,
     token,
   });

@@ -29,8 +29,13 @@ export function BackendGate({
             return;
           }
         }
-      } catch {
+      } catch(e: unknown) {
         // Backend still starting.
+
+        if(e instanceof Error){
+
+          console.log("we got an error:",e.name,e.cause,e.stack);
+        }
       }
 
       if (cancelled) return;

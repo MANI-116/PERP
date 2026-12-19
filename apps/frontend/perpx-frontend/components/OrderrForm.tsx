@@ -141,7 +141,7 @@ export function OrderForm({
 
   const scaleNum = Number(scale) || 1;
   const baseAsset =
-    marketInfo?.symbol?.replace(/USDT$/i, "") || "Contracts";
+    marketInfo?.symbol?.replace(/(-PERP|USDT)$/i, "") || "Contracts";
   const takerRate = Number(marketInfo?.takerRate ?? 0);
 
   const availableUsd = available / 100_000_000;

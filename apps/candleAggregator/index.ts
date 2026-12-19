@@ -236,7 +236,7 @@ async function applyTradeToCandles(
         );
       }
 
-      return;
+      continue;
     }
 
     await prisma.candle.update({

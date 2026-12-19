@@ -38,7 +38,9 @@ export function formatScaled(
   }
 
   const divisor = scaleDivisor(scale);
-  const decimals = scaleDecimals(divisor);
+  // Prices are always shown with 2 decimals, regardless of the
+  // scale's precision (1e6 / 1e8 would otherwise give 6 / 8 places).
+  const decimals = 2;
   const num = Number(value);
 
   if (!Number.isFinite(num)) {

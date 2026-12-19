@@ -18,6 +18,11 @@ import { scaleDivisor } from "@/lib/format";
  * The hook never throws: on any failure it keeps the last known
  * value (or `null`) so callers can fall back to their own source.
  */
+/** Exchange symbols look like `BTC-PERP`; Binance expects `BTCUSDT`. */
+function toBinanceSymbol(symbol: string): string {
+  return symbol.replace(/-PERP$/i, "USDT").toUpperCase();
+}
+
 export function useMarkPrice(
   symbol: string,
   scale: string | number,
@@ -37,7 +42,7 @@ export function useMarkPrice(
     const poll = async () => {
       try {
         const res = await fetch(
-          `${BINANCE_REST_BASE}/fapi/v1/premiumIndex?symbol=${encodeURIComponent(symbol)}`,
+          `${BINANCE_REST_BASE}/fapi/v1/premiumIndex?symbol=${encodeURIComponent(toBinanceSymbol(symbol))}`,
           { signal: controller.signal },
         );
 

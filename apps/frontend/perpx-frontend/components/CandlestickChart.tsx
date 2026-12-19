@@ -296,13 +296,11 @@ export function CandlestickChart({
   const divisor =
     Number(scale) > 0 ? Number(scale) : 1;
 
-  const scaleLog = Math.log10(divisor);
-
-  const priceDecimals =
-    Number.isInteger(scaleLog) &&
-    scaleLog >= 0
-      ? scaleLog
-      : 2;
+  /**
+   * Prices are always displayed with 2 decimals; deriving
+   * this from the scale (1e6) produced 6-decimal prices.
+   */
+  const priceDecimals = 2;
 
   /* ---------------------------------------------------------------------- */
   /* Shared candle infrastructure                                           */

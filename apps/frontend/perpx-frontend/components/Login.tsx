@@ -54,7 +54,7 @@ export function Login() {
       }
 
       setUser({
-        name: data.username,
+        name: data.name || data.username,
         isLoggedIn: true,
         userId: data.userId,
       });
