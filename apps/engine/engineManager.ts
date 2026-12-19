@@ -9,6 +9,7 @@ import { getDepth } from './events/getDepth';
 import { getOpenInterest } from './events/getOpenInterest';
 import { getOpenPositions } from './events/getOpenPositions';
 import { rampUser } from './events/rampUser';
+import { parseCreateOrderPayload } from './events/createOrder';
 import { getEquity } from './events/getEquity';
 
 
@@ -31,13 +32,7 @@ export function engineManager(request: any): EngineResponse | null{
   switch (request.type) {
     case 'CREATE_ORDER': {
       console.log('create order is invoked');
-      const payload = {
-        ...request.payload,
-        price: request.payload.price ? BigInt(request.payload.price)*100_000_000n : 0n,
-        qty: BigInt(request.payload.qty),
-        leverage: BigInt(request.payload.leverage),
-      };
-      return engine.placeOrder(payload);
+      return engine.placeOrder(parseCreateOrderPayload(request.payload));
     }
     case 'CREATE_USER': {
       const { userId } = request.payload;
