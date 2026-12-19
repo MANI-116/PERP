@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { Provider, type UserInfo } from "@/providers/userState";
-import "../globals.css";
-import { Header } from "@/components/Header";
-import { MobileNav } from "@/components/ui/MobileNav";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
 
-
+import { AppShell } from "@/components/shell/AppShell";
+import { LOGGED_OUT_USER, Provider, type UserInfo } from "@/providers/userState";
+import "../globals.css";
 
 export const metadata: Metadata = {
   title: "PerpX — Perpetual Futures Exchange",
@@ -24,41 +22,46 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+/** Claims the backend puts in the session token. */
+type SessionClaims = {
+  userId: string;
+  username: string;
+  name?: string;
+  /** Set on one-click test accounts; the header then always shows Test mode. */
+  isDemo?: boolean;
+};
+
+async function readSession(): Promise<{ user: UserInfo; isDemo: boolean }> {
+  const passcode = process.env.JWT_PASS;
+  if (!passcode) return { user: LOGGED_OUT_USER, isDemo: false };
+
+  // Outside the try: Next signals per-request rendering by throwing from
+  // cookies(), and that must not be swallowed.
+  const token = (await cookies()).get("Authorization")?.value;
+  if (!token) return { user: LOGGED_OUT_USER, isDemo: false };
+
+  try {
+    const claims = jwt.verify(token, passcode) as SessionClaims;
+    return {
+      user: { name: claims.name || claims.username, isLoggedIn: true, userId: claims.userId },
+      isDemo: claims.isDemo === true,
+    };
+  } catch (error) {
+    console.log("layout: invalid session", error);
+    return { user: LOGGED_OUT_USER, isDemo: false };
+  }
+}
+
+export default async function PrivateLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const defaultUser: UserInfo = { name: "Amigo", isLoggedIn: false, userId: "0" };
-  let initialUser: UserInfo = defaultUser;
-
-  try {
-    const cookieStore = await cookies();
-    
-    const passcode = process.env.JWT_PASS;
-    
-    if (passcode) {
-      const token = cookieStore.get("Authorization")?.value;
-      if (token) {
-        const decoded = jwt.verify(token, passcode) as { userId: string; username: string; name?: string };
-        initialUser = { name: decoded.name || decoded.username, isLoggedIn: true, userId: decoded.userId };
-      }
-    }
-  } catch(e) {
-    console.log("error:",e);
-
-  }
+  const { user, isDemo } = await readSession();
 
   return (
-  
-      <Provider initialUser={initialUser}>
-   
-        <div className="page-wrapper ">
-          <Header />
-          <main className="mt-4 mobile-content-pad">{children}</main>
-          <MobileNav />
-        </div>
-      </Provider>
-   
+    <Provider initialUser={user}>
+      <AppShell testMode={isDemo}>{children}</AppShell>
+    </Provider>
   );
 }
