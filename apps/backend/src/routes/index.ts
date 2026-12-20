@@ -17,6 +17,7 @@ import {
   getTickers
 } from '../handlers/queries.js';
 import { createHealthRoutes } from '../handlers/health.js';
+import { createDemoSignin } from '../handlers/demo.js';
 
 export function registerRoutes(app: Express) {
   // Health for the Waking screen. Plain GET /health (Fly's check) stays in index.ts.
@@ -38,6 +39,7 @@ export function registerRoutes(app: Express) {
   // Auth
   app.post('/signup', signup);
   app.post('/signin', signin);
+  app.post('/signin/demo', createDemoSignin());
 
   // Account
   app.post('/onramp', AuthMiddleWare, onramp);
