@@ -14,6 +14,19 @@ const SYMBOLS = (process.env.BOT_MARKETS ?? 'BTCUSDT,ETHUSDT').split(',');
 const CYCLE_MS = Number(process.env.BOT_CYCLE_MS ?? 5000);
 const LEVELS = 4;
 const LEVERAGE = '5';
+/** Minutes to run before cancelling the quotes and exiting. 0 = until stopped. On Fly, set it so the bot cannot keep the machine awake forever. */
+const MAX_MINUTES = Number(process.env.BOT_MAX_MINUTES ?? 0);
+const STARTED = Date.now();
+
+/** On a cold start the bot can come up before the engine; wait for it instead of crashing. */
+async function waitForEngine() {
+  for (let i = 0; i < 90; i++) {
+    try { if ((await fetch(`${API}/health/engine`)).ok) return; } catch {}
+    await Bun.sleep(2000);
+  }
+  throw new Error('engine did not wake up');
+}
+await waitForEngine();
 
 type Market = { id: string; symbol: string; markPrice: string; scale: string };
 type Session = { cookie: string; userId: string };
@@ -98,6 +111,7 @@ let cycle = 0;
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stop = true; });
 
 while (!stop) {
+  if (MAX_MINUTES > 0 && Date.now() - STARTED > MAX_MINUTES * 60_000) { console.log('[bot] time limit reached'); break; }
   try {
     if (cycle++ % 120 === 119) await topUp();
     for (const m of await markets()) {
