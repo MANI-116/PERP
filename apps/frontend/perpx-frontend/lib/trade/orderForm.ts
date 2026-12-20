@@ -71,5 +71,9 @@ export function chooseUnit(
   step: bigint,
 ): OrderFormState {
   if (unit === state.unit) return state;
-  return { ...state, unit, qtyText: convertQuantityText({ text: state.qtyText, from: state.unit, to: unit, price, step }) };
+  return {
+    ...state,
+    unit,
+    qtyText: convertQuantityText({ text: state.qtyText, from: state.unit, to: unit, price, step }),
+  };
 }

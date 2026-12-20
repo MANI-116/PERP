@@ -51,7 +51,9 @@ describe('previewOrder', () => {
 
   it('should price a market order at the live price: order value = qty × price, you pay = value / leverage (M1)', () => {
     // 16 × 300 = 4,800 order value; 4,800 / 10 = 480 to pay.
-    const p = previewOrder(order({ qty: 16n * COIN, livePrice: 300n * USD, book: { bestBid: 299n * USD, bestAsk: 300n * USD } }));
+    const p = previewOrder(
+      order({ qty: 16n * COIN, livePrice: 300n * USD, book: { bestBid: 299n * USD, bestAsk: 300n * USD } }),
+    );
     expect(p.qty).toBe(16n * COIN);
     expect(p.notional).toBe(4_800n * USD);
     expect(p.margin).toBe(480n * USD);
@@ -226,7 +228,12 @@ describe('previewOrder', () => {
 });
 
 describe('viewPosition', () => {
-  const long = { side: 'LONG' as const, qty: String(50n * COIN), avgPrice: String(100n * USD), liquidationPrice: '9473684211' };
+  const long = {
+    side: 'LONG' as const,
+    qty: String(50n * COIN),
+    avgPrice: String(100n * USD),
+    liquidationPrice: '9473684211',
+  };
 
   it("should show a loss with its sign when a long's mark is below entry (P1)", () => {
     // PnL = (90 − 100) × 50 = −500 USD.

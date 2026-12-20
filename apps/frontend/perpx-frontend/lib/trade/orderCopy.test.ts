@@ -76,9 +76,7 @@ describe('helpLine', () => {
 describe('worthLine', () => {
   it('should show the order value under a coin quantity', () => {
     // 0.05 × 98,000 = 4,900.00.
-    expect(worthLine({ unit: 'COIN', qty: 5_000_000n, price: 98_000n * USD, market: btc })).toBe(
-      'Worth 4,900.00 USDC',
-    );
+    expect(worthLine({ unit: 'COIN', qty: 5_000_000n, price: 98_000n * USD, market: btc })).toBe('Worth 4,900.00 USDC');
   });
 
   it('should show the coins under a USDC value', () => {

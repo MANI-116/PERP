@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ENGINE_PRICE_SCALE, formatUnits } from '@/lib/format';
 import { cancelOrder, TradeRequestError, type OpenOrder } from '@/lib/trade/api';
+import { formatQuantity } from '@/lib/trade/quantity';
 
 const usd = (value: string) => formatUnits(value, ENGINE_PRICE_SCALE, 2);
 
@@ -35,11 +36,7 @@ export function OpenOrdersList({ orders, pro, ticker, onChanged }: OpenOrdersLis
     <section className="pt-9">
       <h2 className="num-lg pb-2.5 text-2xl">Open orders</h2>
       {orders.length === 0 ? (
-        <p className="text-muted">
-          {pro
-            ? 'No open orders. Set a limit price above to place one.'
-            : 'No open orders. Switch to Pro to set a limit price.'}
-        </p>
+        <p className="text-muted">No open orders. Choose Limit above to set your own price.</p>
       ) : (
         <ul>
           {orders.map((order) => {
@@ -55,11 +52,11 @@ export function OpenOrdersList({ orders, pro, ticker, onChanged }: OpenOrdersLis
                 {pro && (
                   <>
                     <span className="hidden min-w-0 flex-[0.9] font-medium lg:block">
-                      {order.qty} {ticker}
+                      {formatQuantity(BigInt(order.qty))} {ticker}
                       <span className="block text-sm font-normal text-muted">Size</span>
                     </span>
                     <span className="hidden min-w-0 flex-[0.9] font-medium lg:block">
-                      {order.filled} of {order.qty}
+                      {formatQuantity(BigInt(order.filled))} of {formatQuantity(BigInt(order.qty))}
                       <span className="block text-sm font-normal text-muted">Filled</span>
                     </span>
                   </>

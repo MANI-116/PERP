@@ -1,8 +1,8 @@
 'use client';
 
-import { useOrderBook } from '@/hooks';
-import { useThrottledValue } from '@/hooks/useThrottledValue';
+import type { useOrderBook } from '@/hooks';
 import { ENGINE_PRICE_SCALE, formatUnits } from '@/lib/format';
+import { formatQuantity } from '@/lib/trade/quantity';
 
 const LEVELS_PER_SIDE = 9;
 
@@ -21,9 +21,15 @@ function toLevels(prices: number[], qtyAt: Map<number, number>): Level[] {
   return levels;
 }
 
-/** Pro only: the live book. Clicking a price puts it in the limit price box. */
-export function OrderBookPanel({ marketId, onPickPrice }: { marketId: string; onPickPrice: (usd: string) => void }) {
-  const { state, orderbook } = useThrottledValue(useOrderBook(marketId));
+type OrderBookPanelProps = {
+  /** The throttled book, shared with the order card. */
+  book: ReturnType<typeof useOrderBook>;
+  onPickPrice: (usd: string) => void;
+};
+
+/** Pro only: the live book. Clicking a price selects Limit and puts the price in the limit price box. */
+export function OrderBookPanel({ book, onPickPrice }: OrderBookPanelProps) {
+  const { state, orderbook } = book;
 
   if (state === 'loading') return <p className="px-2.5 text-sm text-muted">Loading the order book…</p>;
   if (state === 'error' || !orderbook)
@@ -49,7 +55,7 @@ export function OrderBookPanel({ marketId, onPickPrice }: { marketId: string; on
         style={{ width: `${(level.depthPct / deepest) * 100}%`, transition: 'width .6s var(--ease)' }}
       />
       <span className={`relative ${side === 'ask' ? 'text-short' : 'text-long'}`}>{price(level.price)}</span>
-      <span className="relative text-muted">{level.qty}</span>
+      <span className="relative text-muted">{formatQuantity(BigInt(Math.round(level.qty)))}</span>
     </button>
   );
 

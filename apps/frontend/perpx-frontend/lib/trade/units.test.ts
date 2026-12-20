@@ -33,15 +33,15 @@ describe('marginFor', () => {
 });
 
 describe('liquidationFor', () => {
-  it("should solve equity = maintenance for a long of 0.05 BTC, rounded up (L1, R)", () => {
+  it('should solve equity = maintenance for a long of 0.05 BTC, rounded up (L1, R)', () => {
     // E 98,000, q 0.05, IM 490, m 5%: Lp = (4,900 − 490) / (0.05 × 0.95) = 4,410 / 0.0475 = 92,842.105263157…
     // Up at 1e-8: 92,842.10526316.
-    expect(liquidationFor({ side: 'LONG', entry: 98_000n * USD, qty: 5_000_000n, initialMargin: 490n * USD, mmr: 50n })).toBe(
-      9_284_210_526_316n,
-    );
+    expect(
+      liquidationFor({ side: 'LONG', entry: 98_000n * USD, qty: 5_000_000n, initialMargin: 490n * USD, mmr: 50n }),
+    ).toBe(9_284_210_526_316n);
   });
 
-  it("should solve equity = maintenance for a short of 0.05 BTC, rounded down (L1, R)", () => {
+  it('should solve equity = maintenance for a short of 0.05 BTC, rounded down (L1, R)', () => {
     // Lp = (4,900 + 490) / (0.05 × 1.05) = 5,390 / 0.0525 = 102,666.666666666… → down 102,666.66666666.
     expect(
       liquidationFor({ side: 'SHORT', entry: 98_000n * USD, qty: 5_000_000n, initialMargin: 490n * USD, mmr: 50n }),
@@ -50,7 +50,7 @@ describe('liquidationFor', () => {
 });
 
 describe('pnlFor', () => {
-  it("should be −500 USD for a 50-coin long from 100 to 90 (P1)", () => {
+  it('should be −500 USD for a 50-coin long from 100 to 90 (P1)', () => {
     // (90 − 100) × 50 = −500.
     expect(pnlFor({ side: 'LONG', entry: 100n * USD, mark: 90n * USD, qty: 50n * COIN })).toBe(-500n * USD);
   });

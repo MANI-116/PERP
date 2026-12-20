@@ -10,15 +10,18 @@ import { requestBalanceRefresh, useAvailableBalance } from '@/hooks/useAvailable
 import { useCandles } from '@/hooks/useCandles';
 import { useThrottledValue } from '@/hooks/useThrottledValue';
 import { useTickers } from '@/hooks/useTickers';
+import { useOrderBook } from '@/hooks';
 import { useTradeAccount } from '@/hooks/useTradeAccount';
 import { rangeChange, toChartPoints, windowPoints } from '@/lib/chartData';
 import { CHART_RANGE_ORDER, CHART_RANGES, type ChartRange } from '@/lib/chartRanges';
 import { ENGINE_PRICE_SCALE, formatScaled, formatSignedPercent } from '@/lib/format';
+import type { BookTop } from '@/lib/trade/limitOrder';
 import { marketName } from '@/lib/trade/marketNames';
+import { INITIAL_ORDER_FORM, pickBookPrice, type OrderFormState } from '@/lib/trade/orderForm';
 import type { BackendMarket } from '@/types';
 import { OpenOrdersList } from './OpenOrdersList';
 import { OrderBookPanel } from './OrderBookPanel';
-import { OrderCard, type OrderCardState } from './OrderCard';
+import { OrderCard } from './OrderCard';
 import { PositionsList } from './PositionsList';
 
 type View = 'simple' | 'pro';
@@ -67,7 +70,7 @@ export function TradeScreen({ market, isLoggedIn }: { market: BackendMarket; isL
   const [range, setRange] = useState<ChartRange>('day');
   const [hover, setHover] = useState<number | null>(null);
   const [note, setNote] = useState('');
-  const [order, setOrder] = useState<OrderCardState>({ side: 'LONG', amountText: '500', limitText: '', leverage: 5 });
+  const [order, setOrder] = useState<OrderFormState>(INITIAL_ORDER_FORM);
 
   function changeView(next: View) {
     setHover(null);
@@ -80,6 +83,9 @@ export function TradeScreen({ market, isLoggedIn }: { market: BackendMarket; isL
   const ticker = tickers[market.id];
   const balance = useAvailableBalance(isLoggedIn);
   const account = useTradeAccount(market.id, isLoggedIn);
+  // One book subscription for both views: Pro shows it, and both use its best prices for limit and market rules.
+  const orderBook = useThrottledValue(useOrderBook(market.id));
+  const book = useMemo(() => bookTop(orderBook.state === 'loaded' ? orderBook.orderbook : null), [orderBook]);
 
   const allPoints = useMemo(() => toChartPoints(candles), [candles]);
   const windowed = useMemo(() => windowPoints(allPoints, spec.spanMs), [allPoints, spec.spanMs]);
@@ -215,10 +221,7 @@ export function TradeScreen({ market, isLoggedIn }: { market: BackendMarket; isL
         >
           <div className="w-[250px] max-lg:w-full">
             {pro && (
-              <OrderBookPanel
-                marketId={market.id}
-                onPickPrice={(price) => setOrder((o) => ({ ...o, limitText: price }))}
-              />
+              <OrderBookPanel book={orderBook} onPickPrice={(price) => setOrder((o) => pickBookPrice(o, price))} />
             )}
           </div>
         </section>
@@ -229,13 +232,14 @@ export function TradeScreen({ market, isLoggedIn }: { market: BackendMarket; isL
         >
           <OrderCard
             marketId={market.id}
-            marketName={names.name}
+            market={names}
             rules={rules}
             pro={pro}
             livePrice={livePrice}
+            book={book}
             available={balance === null ? null : BigInt(balance)}
             state={order}
-            onChange={(next) => setOrder((o) => ({ ...o, ...next }))}
+            onChange={setOrder}
             onPlaced={afterChange}
           />
         </div>
@@ -259,6 +263,13 @@ export function TradeScreen({ market, isLoggedIn }: { market: BackendMarket; isL
       )}
     </div>
   );
+}
+
+/** Best bid and ask in engine units, or null until the book has loaded. */
+function bookTop(orderbook: ReturnType<typeof useOrderBook>['orderbook']): BookTop | null {
+  if (!orderbook) return null;
+  const best = (levels: number[]) => (levels[0] === undefined ? null : BigInt(Math.round(levels[0])));
+  return { bestBid: best(orderbook.bidLevels), bestAsk: best(orderbook.askLevels) };
 }
 
 function Stat({ term, value, title }: { term: string; value: string; title?: string }) {

@@ -7,6 +7,7 @@ import { LiquidationBar } from '@/components/ui/LiquidationBar';
 import { ENGINE_PRICE_SCALE, formatSignedUnits, formatUnits } from '@/lib/format';
 import { closePosition, TradeRequestError, type OpenPosition } from '@/lib/trade/api';
 import { viewPosition } from '@/lib/trade/orderPreview';
+import { formatQuantity } from '@/lib/trade/quantity';
 
 /** Distance below which a position counts as close to liquidation (amber). */
 const NEAR_PCT = 3;
@@ -69,7 +70,7 @@ export function PositionsList({ positions, pro, markets, onChanged }: PositionsL
                   </span>
                   {pro && (
                     <>
-                      <Stat value={`${view.qty} ${market.ticker}`} label="Size" />
+                      <Stat value={`${formatQuantity(view.qty)} ${market.ticker}`} label="Size" />
                       <Stat value={usd(view.entry)} label="Entry" />
                       <Stat value={usd(position.initialMargin)} label="Margin" />
                       <Stat value={usd(view.liquidationPrice)} label="Liquidated at" amber />
@@ -103,7 +104,7 @@ export function PositionsList({ positions, pro, markets, onChanged }: PositionsL
                     <div className="flex flex-wrap items-center gap-x-11 gap-y-4 px-1 pb-6 pt-1">
                       {!pro && (
                         <>
-                          <Detail label="Size" value={`${view.qty} ${market.ticker}`} />
+                          <Detail label="Size" value={`${formatQuantity(view.qty)} ${market.ticker}`} />
                           <Detail label="Entry" value={usd(view.entry)} />
                           <Detail label="Liquidated at" value={usd(view.liquidationPrice)} amber />
                           <Detail label="Margin" value={usd(position.initialMargin)} />

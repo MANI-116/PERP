@@ -44,7 +44,10 @@ export function orderValue(qty: bigint, price: bigint): bigint {
 }
 
 function coinDecimal(qty: bigint): { whole: bigint; fraction: string } {
-  return { whole: qty / QTY_SCALE, fraction: (qty % QTY_SCALE).toString().padStart(QTY_DECIMALS, '0').replace(/0+$/, '') };
+  return {
+    whole: qty / QTY_SCALE,
+    fraction: (qty % QTY_SCALE).toString().padStart(QTY_DECIMALS, '0').replace(/0+$/, ''),
+  };
 }
 
 /** A quantity for people: grouped, with trailing zeros trimmed ("1,500", "0.05"). */
