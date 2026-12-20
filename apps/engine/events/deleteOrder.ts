@@ -1,5 +1,5 @@
-import { UserManager, MarketManager } from "@repo/engine-package";
-import type { DeleteOrderResponse } from "@repo/types";
+import { UserManager, MarketManager } from '@repo/engine-package';
+import type { DeleteOrderResponse } from '@repo/types';
 
 export type DeleteOrderRequest = { orderId: string; marketId: string; userId: string };
 
@@ -19,22 +19,22 @@ export function deleteOrder({ orderId, marketId, userId }: DeleteOrderRequest): 
   const userManager = UserManager.create();
   const fail = (error: string): DeleteOrderResponse => ({ success: false, error, orderId, marketId });
 
-  if (!market) return fail("orderbook not found");
+  if (!market) return fail('orderbook not found');
 
   const owner = market.orderbook.getOrderUserId(orderId);
-  if (!owner.success) return fail("order not found");
-  if (owner.data !== userId) return fail("not the owner of this order");
+  if (!owner.success) return fail('order not found');
+  if (owner.data !== userId) return fail('not the owner of this order');
 
   const reserved = market.orderbook.getReservedQty(orderId);
   if (reserved.success && (reserved.data as bigint) > 0n) {
     const position = userManager.getPosition(userId, marketId);
-    if (!position.success) return fail("order reserves close quantity but its position was not found");
+    if (!position.success) return fail('order reserves close quantity but its position was not found');
     market.releaseReservedCloseQty(position.positionId, orderId);
   }
 
   const response = market.orderbook.deleteOrder(orderId) as {
     success: boolean;
-    updates?: DeleteOrderResponse["updates"];
+    updates?: DeleteOrderResponse['updates'];
     order?: { userId: string };
   };
   if (response.success && response.order) {

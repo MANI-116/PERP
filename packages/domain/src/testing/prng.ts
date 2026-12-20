@@ -12,12 +12,12 @@ export function mulberry32(seed: number): () => number {
 
 /** Uniform bigint in the inclusive range [min, max]. */
 export function randomBigInt(next: () => number, min: bigint, max: bigint): bigint {
-  if (max < min) throw new Error("randomBigInt: max < min");
+  if (max < min) throw new Error('randomBigInt: max < min');
   const span = max - min + 1n;
   // Two 32-bit draws give 64 bits, enough for every range the tests use.
   const hi = BigInt(Math.floor(next() * 2 ** 32));
   const lo = BigInt(Math.floor(next() * 2 ** 32));
-  return min + ((hi << 32n) | lo) % span;
+  return min + (((hi << 32n) | lo) % span);
 }
 
 /** Run `check` for `runs` generated cases; the seed is reported on failure. */
@@ -33,7 +33,7 @@ export function forAll<T>(
     try {
       check(value);
     } catch (error) {
-      const shown = JSON.stringify(value, (_, v) => (typeof v === "bigint" ? `${v}n` : v));
+      const shown = JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? `${v}n` : v));
       throw new Error(`property failed (seed ${seed}, run ${i}) for ${shown}: ${String(error)}`);
     }
   }

@@ -12,9 +12,9 @@
 export const PRICE_SCALE = 100_000_000n;
 export const MMR_SCALE = 1000n;
 
-export type Side = "LONG" | "SHORT";
+export type Side = 'LONG' | 'SHORT';
 
 /** +1 for a long, −1 for a short. */
 export function sideSign(side: Side): 1n | -1n {
-  return side === "LONG" ? 1n : -1n;
+  return side === 'LONG' ? 1n : -1n;
 }

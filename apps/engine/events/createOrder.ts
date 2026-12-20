@@ -1,4 +1,4 @@
-import { PRICE_SCALE } from "@repo/domain";
+import { PRICE_SCALE } from '@repo/domain';
 
 type RawCreateOrder = { price?: string; qty: string; leverage: string } & Record<string, unknown>;
 

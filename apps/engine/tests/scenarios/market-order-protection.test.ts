@@ -8,9 +8,9 @@
  *  2. Immediate-or-cancel: a market order never rests on the book, so once it
  *     has matched, nothing may stay locked for it.
  */
-import { describe, expect, it } from "bun:test";
-import { Engine, MarketManager, User, UserManager } from "@repo/engine-package";
-import { aMarket, anOrder, usd } from "../support";
+import { describe, expect, it } from 'bun:test';
+import { Engine, MarketManager, User, UserManager } from '@repo/engine-package';
+import { aMarket, anOrder, usd } from '../support';
 
 function exchange() {
   Engine.reset();
@@ -19,21 +19,21 @@ function exchange() {
   const users = UserManager.create();
   const markets = MarketManager.create();
   const engine = Engine.create();
-  for (const id of ["maker", "taker"]) {
+  for (const id of ['maker', 'taker']) {
     users.addUser(new User(id));
-    users.rampUser(id, usd("10000"));
+    users.rampUser(id, usd('10000'));
   }
-  markets.addMarket(aMarket().withId("btc").withMarkPrice(usd("80")).withFees(10n, 5n, 10_000n).build());
+  markets.addMarket(aMarket().withId('btc').withMarkPrice(usd('80')).withFees(10n, 5n, 10_000n).build());
   return { engine, users, markets };
 }
 
 function ask(engine: Engine, orderId: string, qty: bigint, price: bigint) {
-  const res = engine.placeOrder(anOrder().id(orderId).by("maker").on("btc").short().limit(price).qty(qty).build());
-  expect(res.event).toBe("ORDER_ACCEPTED");
+  const res = engine.placeOrder(anOrder().id(orderId).by('maker').on('btc').short().limit(price).qty(qty).build());
+  expect(res.event).toBe('ORDER_ACCEPTED');
 }
 
 function marketBuy(engine: Engine, qty: bigint) {
-  return engine.placeOrder(anOrder().id("t1").by("taker").on("btc").long().market().qty(qty).leverage(10n).build());
+  return engine.placeOrder(anOrder().id('t1').by('taker').on('btc').long().market().qty(qty).leverage(10n).build());
 }
 
 function lockedOf(users: UserManager, userId: string): bigint {
@@ -42,56 +42,56 @@ function lockedOf(users: UserManager, userId: string): bigint {
 }
 
 function takerPosition(users: UserManager) {
-  const res = users.getPositions("taker") as { data: { positions: { qty: string; avgPrice: string }[] } };
+  const res = users.getPositions('taker') as { data: { positions: { qty: string; avgPrice: string }[] } };
   return res.data.positions[0];
 }
 
-describe("Market order price protection", () => {
-  it("should fill only up to the protected price and leave deeper levels on the book", () => {
+describe('Market order price protection', () => {
+  it('should fill only up to the protected price and leave deeper levels on the book', () => {
     const { engine, users, markets } = exchange();
-    ask(engine, "a80", 5n, usd("80"));
-    ask(engine, "a90", 5n, usd("90"));
+    ask(engine, 'a80', 5n, usd('80'));
+    ask(engine, 'a90', 5n, usd('90'));
 
     // Protection = 80 + 80 × 5% = 84, so the 90 level is out of reach.
     const res = marketBuy(engine, 10n);
 
-    expect(res.event).toBe("ORDER_FILLED_PARTIALLY" as never);
-    expect(takerPosition(users)?.qty).toBe("5");
-    expect(takerPosition(users)?.avgPrice).toBe(usd("80").toString());
-    expect(markets.getMarket("btc")!.orderbook.asks.get(usd("90"))?.totalQty).toBe(5n);
+    expect(res.event).toBe('ORDER_FILLED_PARTIALLY' as never);
+    expect(takerPosition(users)?.qty).toBe('5');
+    expect(takerPosition(users)?.avgPrice).toBe(usd('80').toString());
+    expect(markets.getMarket('btc')!.orderbook.asks.get(usd('90'))?.totalQty).toBe(5n);
   });
 
-  it("should sweep several levels inside the protected price at the weighted average entry", () => {
+  it('should sweep several levels inside the protected price at the weighted average entry', () => {
     const { engine, users } = exchange();
-    ask(engine, "a80", 5n, usd("80"));
-    ask(engine, "a82", 5n, usd("82"));
+    ask(engine, 'a80', 5n, usd('80'));
+    ask(engine, 'a82', 5n, usd('82'));
 
     // Both levels are ≤ 84. Entry = (5 × 80 + 5 × 82) / 10 = 81.
     const res = marketBuy(engine, 10n);
 
-    expect(res.event).toBe("ORDER_FILLED" as never);
-    expect(takerPosition(users)?.qty).toBe("10");
-    expect(takerPosition(users)?.avgPrice).toBe(usd("81").toString());
+    expect(res.event).toBe('ORDER_FILLED' as never);
+    expect(takerPosition(users)?.qty).toBe('10');
+    expect(takerPosition(users)?.avgPrice).toBe(usd('81').toString());
   });
 });
 
-describe("Market order is immediate-or-cancel", () => {
-  it("should leave nothing locked after a partial fill", () => {
+describe('Market order is immediate-or-cancel', () => {
+  it('should leave nothing locked after a partial fill', () => {
     const { engine, users } = exchange();
-    ask(engine, "a80", 5n, usd("80"));
-    ask(engine, "a90", 5n, usd("90"));
+    ask(engine, 'a80', 5n, usd('80'));
+    ask(engine, 'a90', 5n, usd('90'));
 
     marketBuy(engine, 10n);
 
-    expect(lockedOf(users, "taker")).toBe(0n);
+    expect(lockedOf(users, 'taker')).toBe(0n);
   });
 
-  it("should leave nothing locked after a full fill", () => {
+  it('should leave nothing locked after a full fill', () => {
     const { engine, users } = exchange();
-    ask(engine, "a80", 10n, usd("80"));
+    ask(engine, 'a80', 10n, usd('80'));
 
     marketBuy(engine, 10n);
 
-    expect(lockedOf(users, "taker")).toBe(0n);
+    expect(lockedOf(users, 'taker')).toBe(0n);
   });
 });

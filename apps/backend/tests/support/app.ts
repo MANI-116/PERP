@@ -3,11 +3,11 @@
  * with the engine (responseManager) and the database (prisma) replaced by fakes.
  * Import this before anything from ../../src.
  */
-import { mock } from "bun:test";
-import jwt from "jsonwebtoken";
+import { mock } from 'bun:test';
+import jwt from 'jsonwebtoken';
 
-process.env.DATABASE_URL ??= "postgres://test/test";
-process.env.JWT_PASS = "test-jwt-secret";
+process.env.DATABASE_URL ??= 'postgres://test/test';
+process.env.JWT_PASS = 'test-jwt-secret';
 
 export type EngineCall = { type: string; payload: Record<string, unknown> };
 
@@ -27,8 +27,8 @@ export const db = {
   },
 };
 
-mock.module("../../util", () => ({
-  generateId: () => "test-id",
+mock.module('../../util', () => ({
+  generateId: () => 'test-id',
   responseManager: {
     putRequest: async (request: EngineCall) => {
       engine.calls.push(request);
@@ -37,12 +37,12 @@ mock.module("../../util", () => ({
   },
 }));
 
-mock.module("../../lib/db", () => ({
+mock.module('../../lib/db', () => ({
   prisma: {
     market: {
       create: async (args: { data: unknown }) => {
         db.createdMarkets.push(args.data);
-        return { id: "market-1" };
+        return { id: 'market-1' };
       },
     },
   },
@@ -53,15 +53,15 @@ export function tokenFor(userId: string): string {
 }
 
 export async function startApp() {
-  const { default: express } = await import("express");
-  const { default: cookieParser } = await import("cookie-parser");
-  const { registerRoutes } = await import("../../src/routes/index");
+  const { default: express } = await import('express');
+  const { default: cookieParser } = await import('cookie-parser');
+  const { registerRoutes } = await import('../../src/routes/index');
   const app = express();
   app.use(express.json());
   app.use(cookieParser());
   registerRoutes(app);
   const server = app.listen(0);
-  await new Promise<void>((resolve) => server.once("listening", () => resolve()));
+  await new Promise<void>((resolve) => server.once('listening', () => resolve()));
   const { port } = server.address() as { port: number };
   return {
     url: (path: string) => `http://127.0.0.1:${port}${path}`,

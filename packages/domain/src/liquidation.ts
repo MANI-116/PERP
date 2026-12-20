@@ -1,5 +1,5 @@
-import { ceilDiv, floorDiv } from "./math";
-import { MMR_SCALE, type Side } from "./units";
+import { ceilDiv, floorDiv } from './math';
+import { MMR_SCALE, type Side } from './units';
 
 export type LiquidationInput = {
   side: Side;
@@ -18,8 +18,8 @@ export type LiquidationInput = {
  * before the exact boundary. A long whose margin covers its notional returns 0.
  */
 export function liquidationPrice({ side, entry, qty, initialMargin, mmr }: LiquidationInput): bigint {
-  if (qty <= 0n) throw new Error("liquidationPrice: qty must be positive");
-  if (side === "LONG") {
+  if (qty <= 0n) throw new Error('liquidationPrice: qty must be positive');
+  if (side === 'LONG') {
     const numerator = (entry * qty - initialMargin) * MMR_SCALE;
     if (numerator <= 0n) return 0n;
     return ceilDiv(numerator, qty * (MMR_SCALE - mmr));

@@ -1,16 +1,16 @@
-import { describe, expect, it } from "bun:test";
-import { aPosition, toEnginePosition, usd } from "./index";
+import { describe, expect, it } from 'bun:test';
+import { aPosition, toEnginePosition, usd } from './index';
 
-describe("toEnginePosition", () => {
-  it("should carry builder data into an engine Position unchanged", () => {
-    const data = aPosition().short().entry(usd("250")).qty(4n).leverage(5n).build();
-    const position = toEnginePosition(data, "alice");
+describe('toEnginePosition', () => {
+  it('should carry builder data into an engine Position unchanged', () => {
+    const data = aPosition().short().entry(usd('250')).qty(4n).leverage(5n).build();
+    const position = toEnginePosition(data, 'alice');
 
-    expect(position.userId).toBe("alice");
-    expect(position.side).toBe("SHORT");
-    expect(position.avgPrice).toBe(usd("250"));
+    expect(position.userId).toBe('alice');
+    expect(position.side).toBe('SHORT');
+    expect(position.avgPrice).toBe(usd('250'));
     expect(position.qty).toBe(4n);
     // 250 × 4 / 5 = 200 USD
-    expect(position.initialMargin).toBe(usd("200"));
+    expect(position.initialMargin).toBe(usd('200'));
   });
 });
