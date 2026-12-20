@@ -12,10 +12,9 @@ import { marketName } from '@/lib/trade/marketNames';
 import type { BackendMarket, Candle, Ticker } from '@/types';
 
 /**
- * Quantities from the API are moving to base units, 1 coin = 1e8.
- * TODO: import QTY_SCALE from @repo/domain once it lands there. Nothing on this screen shows a size yet.
+ * Quantities from the API are base units, 1 coin = QTY_SCALE. Nothing on this screen shows a size yet.
  */
-export const QTY_SCALE = 100_000_000n;
+export { QTY_SCALE } from '@repo/domain';
 
 /** 24 hours of 15-minute candles, thinned for the row sparkline. */
 const SPARK_QUERY = 'interval=15m&limit=96';

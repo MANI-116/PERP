@@ -15,9 +15,9 @@ describe('notionalOf', () => {
     expect(notionalOf(98_000n * USD, 5_000_000n)).toBe(4_900n * USD);
   });
 
-  it('should round a value below one engine unit down', () => {
-    // 98,765.43210001 × 0.00000001 = 0.000987654321… USD = 98,765.43… units → 98,765.
-    expect(notionalOf(9_876_543_210_001n, 1n)).toBe(98_765n);
+  it('should round a value below one engine unit up, as the engine does (N = ceil(P·q/S))', () => {
+    // 98,765.43210001 × 0.00000001 = 0.000987654321… USD = 98,765.43… units → 98,766.
+    expect(notionalOf(9_876_543_210_001n, 1n)).toBe(98_766n);
   });
 });
 

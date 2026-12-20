@@ -3,16 +3,13 @@
  *   notional = price × qty / QTY_SCALE
  *   IM       = ceil(notional / leverage)                (M1, rounded up)
  *   PnL      = s·(mark − entry)·qty / QTY_SCALE         (P1, rounded towards −∞: against the trader, R)
- * The liquidation price formula is unchanged once margin is in the same scale as E·q. Worked examples: units.test.ts.
- *
- * TODO: import QTY_SCALE (and the qty-aware helpers, when they exist) from @repo/domain once the engine's
- * base-unit change lands. Same name and value.
+ * The liquidation price is the domain's, which scales the margin itself. Worked examples: units.test.ts.
  */
-import { liquidationPrice, sideSign, type Side } from '@repo/domain';
+import { liquidationPrice, QTY_SCALE, sideSign, type Side } from '@repo/domain';
 
 import { formatUnits } from '@/lib/format';
 
-export const QTY_SCALE = 100_000_000n;
+export { QTY_SCALE };
 
 function floorDiv(a: bigint, b: bigint): bigint {
   const q = a / b;
@@ -29,10 +26,7 @@ export function marginFor(entry: bigint, qty: bigint, leverage: bigint): bigint 
   return (entry * qty + divisor - 1n) / divisor;
 }
 
-/**
- * The domain's liquidation price with qty in base units. E·q is then USD × 1e8 × QTY_SCALE, so the margin is
- * scaled the same way before the domain function solves IM + s·(Lp − E)·q = m·Lp·q, keeping its rounding.
- */
+/** The domain's liquidation price (qty in base units; the domain scales the margin). */
 export function liquidationPriceFor(input: {
   side: Side;
   entry: bigint;
@@ -40,7 +34,7 @@ export function liquidationPriceFor(input: {
   initialMargin: bigint;
   mmr: bigint;
 }): bigint {
-  return liquidationPrice({ ...input, initialMargin: input.initialMargin * QTY_SCALE });
+  return liquidationPrice(input);
 }
 
 /** A size in coins, exact, without trailing zeros: 5,000,000 units → "0.05". */
