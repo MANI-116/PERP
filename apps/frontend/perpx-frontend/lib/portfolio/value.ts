@@ -1,13 +1,15 @@
 /**
  * What the account is worth now, and where the value sits.
  *
- * Engine units: money and prices are USD × 1e8 (bigint), quantity is whole base units.
+ * Engine units: money and prices are USD × 1e8 (bigint), quantity is base units (1 coin = QTY_SCALE, units.ts).
  * Account value = available + held for open orders + Σ (margin + unrealised PnL) over open positions.
  * `locked` from GET /equity/available holds only margin reserved by open orders: the engine moves a position's
  * margin out of the user's collateral when it fills, so it is added back from the positions here.
  * Worked examples: value.test.ts.
  */
-import { unrealizedPnl, type Side } from '@repo/domain';
+import type { Side } from '@repo/domain';
+
+import { pnlFor } from './units';
 
 export type HeldPosition = {
   id: string;
@@ -24,12 +26,11 @@ export type HeldAccount = { available: bigint; locked: bigint; positions: HeldPo
 
 export type PositionValue = { margin: bigint; pnl: bigint; value: bigint; priced: boolean };
 
-/** Margin plus unrealised PnL (P1). Without a price the PnL is left at zero and `priced` says so. */
+/** Margin plus unrealised PnL (P1, base-unit qty). Without a price the PnL is left at zero and `priced` says so. */
 export function positionValue(position: HeldPosition): PositionValue {
   const pnl =
     position.mark === null
-      ? 0n
-      : unrealizedPnl({ side: position.side, entry: position.entry, mark: position.mark, qty: position.qty });
+      ? 0n : pnlFor(position.side, position.entry, position.mark, position.qty);
   return { margin: position.initialMargin, pnl, value: position.initialMargin + pnl, priced: position.mark !== null };
 }
 

@@ -41,15 +41,15 @@ describe('toPastOrder', () => {
   });
 
   it('should call a closed order with part of it filled partly filled', () => {
-    expect(toPastOrder({ ...base, filled: '1' }).status).toBe('partly-filled');
+    expect(toPastOrder({ ...base, filled: '1' })?.status).toBe('partly-filled');
   });
 
   it('should call a closed order with nothing filled not filled', () => {
-    expect(toPastOrder({ ...base, filled: '0' }).status).toBe('not-filled');
+    expect(toPastOrder({ ...base, filled: '0' })?.status).toBe('not-filled');
   });
 
   it('should have no price for a market order sent with price 0', () => {
-    expect(toPastOrder({ ...base, type: 'MARKET', price: '0' }).price).toBeNull();
+    expect(toPastOrder({ ...base, type: 'MARKET', price: '0' })?.price).toBeNull();
   });
 });
 
@@ -65,6 +65,11 @@ describe('pastOrders', () => {
   });
 
   it('should skip a record with numbers it cannot read instead of failing the list', () => {
-    expect(pastOrders([{ ...base, qty: 'abc' }, { ...base, orderId: 'ok' }]).map((o) => o.id)).toEqual(['ok']);
+    expect(
+      pastOrders([
+        { ...base, qty: 'abc' },
+        { ...base, orderId: 'ok' },
+      ]).map((o) => o.id),
+    ).toEqual(['ok']);
   });
 });

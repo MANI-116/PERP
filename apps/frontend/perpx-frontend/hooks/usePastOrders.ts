@@ -5,10 +5,7 @@ import { useEffect, useState } from 'react';
 import { fetchMarketOrders } from '@/lib/portfolio/api';
 import { pastOrders, type PastOrder } from '@/lib/portfolio/pastOrders';
 
-export type PastOrdersState =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; orders: PastOrder[] };
+export type PastOrdersState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; orders: PastOrder[] };
 
 /**
  * Orders that are over, across the given markets, newest first. Loaded once per market list.

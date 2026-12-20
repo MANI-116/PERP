@@ -7,14 +7,19 @@
 import { describe, expect, it } from 'bun:test';
 import { MMR_SCALE, maxLeverage, sideSign } from '@repo/domain';
 
+import { QTY_SCALE } from '@/lib/portfolio/units';
+
 import { simulatePosition } from './crash';
 import { SAMPLE_MMR, sampleAccount, SAMPLE_SPECS } from './samples';
 
 const account = sampleAccount();
 
-/** Equity and maintenance margin, both × MMR_SCALE so the comparison is exact. */
+/**
+ * Equity and maintenance margin, both × QTY_SCALE × MMR_SCALE so the comparison is exact with fractional sizes:
+ * equity = IM + s·(P − E)·q / QTY_SCALE, maintenance = m·P·q / QTY_SCALE.
+ */
 function equityVsMaintenance(p: (typeof account.positions)[number], price: bigint) {
-  const equity = (p.initialMargin + sideSign(p.side) * (price - p.entry) * p.qty) * MMR_SCALE;
+  const equity = (p.initialMargin * QTY_SCALE + sideSign(p.side) * (price - p.entry) * p.qty) * MMR_SCALE;
   const maintenance = SAMPLE_MMR * price * p.qty;
   return { equity, maintenance };
 }
@@ -24,6 +29,10 @@ describe('sample positions', () => {
     expect(account.sample).toBe(true);
     expect(account.positions.length).toBeGreaterThan(1);
     expect(account.positions.every((p) => p.id.startsWith('sample-'))).toBe(true);
+  });
+
+  it('should use fractional sizes, as real orders can', () => {
+    expect(account.positions.some((p) => p.qty % QTY_SCALE !== 0n)).toBe(true);
   });
 
   it('should include both a long and a short', () => {
@@ -40,10 +49,10 @@ describe('sample positions', () => {
   it('should take margin as order value over leverage, rounded up (M1)', () => {
     account.positions.forEach((p, i) => {
       const spec = SAMPLE_SPECS[i]!;
-      const notional = spec.entry * spec.qty;
-      // ceil(notional / leverage): IM·lev covers the notional, and one unit less would not.
-      expect(p.initialMargin * spec.leverage).toBeGreaterThanOrEqual(notional);
-      expect((p.initialMargin - 1n) * spec.leverage).toBeLessThan(notional);
+      // Notional × QTY_SCALE = E·q. ceil(notional / leverage): IM·lev covers the notional, one unit less would not.
+      const notionalScaled = spec.entry * spec.qty;
+      expect(p.initialMargin * spec.leverage * QTY_SCALE).toBeGreaterThanOrEqual(notionalScaled);
+      expect((p.initialMargin - 1n) * spec.leverage * QTY_SCALE).toBeLessThan(notionalScaled);
     });
   });
 

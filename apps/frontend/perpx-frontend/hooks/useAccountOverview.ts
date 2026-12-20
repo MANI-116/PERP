@@ -45,9 +45,7 @@ export function useAccountOverview(enabled: boolean): AccountOverview {
       } catch (error) {
         if (controller.signal.aborted) return;
         console.error('useAccountOverview: refresh failed', error);
-        setLoaded((last) =>
-          last ?? { status: 'error', available: 0n, locked: 0n, positions: [], markets: [] },
-        );
+        setLoaded((last) => last ?? { status: 'error', available: 0n, locked: 0n, positions: [], markets: [] });
       }
     };
 

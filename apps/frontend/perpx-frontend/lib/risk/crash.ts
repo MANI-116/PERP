@@ -1,16 +1,19 @@
 /**
  * Crash simulator: what happens to each position, and to the account, if prices move by a given percentage.
  *
- * Engine units throughout: prices and money are USD × 1e8 (bigint), quantity is whole base units. A move is in
+ * Engine units throughout: prices and money are USD × 1e8 (bigint), quantity is base units (1 coin = QTY_SCALE,
+ * lib/portfolio/units.ts). A move is in
  * basis points (−1,500 = −15%). The rules match the engine:
- * - PnL is `s·(P − E)·q` (@repo/domain `unrealizedPnl`, P1).
+ * - PnL is `s·(P − E)·q / QTY_SCALE`, rounded against the trader (P1, R; `pnlFor`).
  * - A long is liquidated when `P ≤ Lp`, a short when `P ≥ Lp` (L6; the engine's trees use the same inclusive test).
  * - Closing pays back `margin + PnL` when that is positive. When it is negative the trader gets nothing and the
  *   rest is a shortfall the exchange must cover (the engine's `handleBankRuptcy`). There is no insurance fund yet.
  * Fees on the closing trade are left out, and the close is assumed to fill at the moved price.
  * Worked examples: crash.test.ts.
  */
-import { unrealizedPnl, type Side } from '@repo/domain';
+import type { Side } from '@repo/domain';
+
+import { pnlFor } from '@/lib/portfolio/units';
 
 export const MOVE_SCALE = 10_000n;
 
@@ -59,7 +62,7 @@ function isLiquidated(side: Side, price: bigint, liquidationPrice: bigint): bool
 
 export function simulatePosition(position: CrashPosition, moveBps: bigint): PositionOutcome {
   const price = movedPrice(position.side, position.mark, moveBps);
-  const pnl = unrealizedPnl({ side: position.side, entry: position.entry, mark: price, qty: position.qty });
+  const pnl = pnlFor(position.side, position.entry, price, position.qty);
   const equity = position.initialMargin + pnl;
   const liquidated = isLiquidated(position.side, price, position.liquidationPrice);
 
@@ -101,10 +104,7 @@ export function simulateCrash(account: CrashAccount, moves: CrashMoves): CrashRe
   const outcomes = account.positions.map((position) =>
     simulatePosition(position, moves.byMarket?.[position.marketId] ?? moves.all),
   );
-  const valueBefore = account.positions.reduce(
-    (sum, position) => sum + simulatePosition(position, 0n).equity,
-    cash,
-  );
+  const valueBefore = account.positions.reduce((sum, position) => sum + simulatePosition(position, 0n).equity, cash);
   const valueAfter = outcomes.reduce((sum, outcome) => sum + outcome.returned, cash);
 
   return {

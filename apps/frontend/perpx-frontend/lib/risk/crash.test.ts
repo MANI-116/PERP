@@ -1,7 +1,7 @@
 /**
  * Crash simulator (docs/testing-strategy.md, invariants L1, L6, P1, R).
  * Every expected value is worked out by hand in the comment beside it. Engine units: prices and money are
- * USD × 1e8, quantity is whole base units, mmr is per-mille, a move is in basis points (1% = 100 bps).
+ * USD × 1e8, quantity is base units (1 coin = 1e8), mmr is per-mille, a move is in basis points (1% = 100 bps).
  *
  * The positions below use margins chosen so the liquidation price is exact, with mmr 50‰ = 5%:
  *   long  E 100, q 1, IM 24: Lp = (E·q − IM) / (q·(1 − m)) = (100 − 24) / 0.95 = 76 / 0.95 = 80 exactly.
@@ -13,12 +13,14 @@ import { describe, expect, it } from 'bun:test';
 import { movedPrice, simulateCrash, simulatePosition, type CrashPosition } from './crash';
 
 const USD = 100_000_000n;
+/** One coin in base units. */
+const COIN = 100_000_000n;
 
 const long: CrashPosition = {
   id: 'long-1',
   marketId: 'btc',
   side: 'LONG',
-  qty: 1n,
+  qty: COIN,
   entry: 100n * USD,
   initialMargin: 24n * USD,
   liquidationPrice: 80n * USD,
@@ -29,7 +31,7 @@ const short: CrashPosition = {
   id: 'short-1',
   marketId: 'eth',
   side: 'SHORT',
-  qty: 1n,
+  qty: COIN,
   entry: 100n * USD,
   initialMargin: 26n * USD,
   liquidationPrice: 120n * USD,
@@ -123,6 +125,22 @@ describe('simulatePosition', () => {
     expect(out.equity).toBe(-6n * USD);
     expect(out.returned).toBe(0n);
     expect(out.shortfall).toBe(6n * USD);
+  });
+
+  it('should handle a fractional position: 0.05 BTC long at 100,000, 10x', () => {
+    // IM 5,000 / 10 = 500. Lp = (5,000 − 500) / (0.05 × 0.95) = 94,736.84210527 (lib/portfolio/units.test.ts).
+    const small: CrashPosition = {
+      ...long,
+      qty: 5_000_000n,
+      entry: 100_000n * USD,
+      mark: 100_000n * USD,
+      initialMargin: 500n * USD,
+      liquidationPrice: 9_473_684_210_527n,
+    };
+    // −5%: 95,000 > Lp, open. PnL (95,000 − 100,000) × 0.05 = −250, equity 250.
+    expect(simulatePosition(small, -500n)).toMatchObject({ liquidated: false, pnl: -250n * USD, equity: 250n * USD });
+    // −6%: 94,000 ≤ Lp, liquidated. PnL −6,000 × 0.05 = −300, equity 200, all paid back.
+    expect(simulatePosition(small, -600n)).toMatchObject({ liquidated: true, returned: 200n * USD, shortfall: 0n });
   });
 
   it('should use the rounded-against-the-trader price for liquidation (R)', () => {

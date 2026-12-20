@@ -1,6 +1,6 @@
 /**
  * Account value and its breakdown (docs/testing-strategy.md, P1, U2). Values worked out by hand beside each case.
- * Engine units: money and prices are USD × 1e8, quantity is whole base units.
+ * Engine units: money and prices are USD × 1e8, quantity is base units (1 coin = 1e8 units, so 0.5 BTC = 50,000,000).
  *
  * Account value = available + held for open orders + Σ over open positions (margin + unrealised PnL).
  * The engine moves a position's margin out of the user's collateral when it fills, so `locked` holds only
@@ -16,30 +16,30 @@ const btcLong: HeldPosition = {
   id: 'p1',
   marketId: 'btc',
   side: 'LONG',
-  qty: 2n,
+  qty: 50_000_000n, // 0.5 BTC
   entry: 100n * USD,
   initialMargin: 40n * USD,
-  mark: 110n * USD,
+  mark: 140n * USD,
 };
 
 const ethShort: HeldPosition = {
   id: 'p2',
   marketId: 'eth',
   side: 'SHORT',
-  qty: 3n,
+  qty: 150_000_000n, // 1.5 ETH
   entry: 50n * USD,
   initialMargin: 30n * USD,
-  mark: 60n * USD,
+  mark: 70n * USD,
 };
 
 describe('positionValue', () => {
   it('should add unrealised profit to the margin of a long', () => {
-    // PnL = (110 − 100) × 2 = +20. Value = 40 + 20 = 60.
+    // PnL = (140 − 100) × 0.5 = +20. Value = 40 + 20 = 60.
     expect(positionValue(btcLong)).toEqual({ margin: 40n * USD, pnl: 20n * USD, value: 60n * USD, priced: true });
   });
 
   it('should subtract the loss of a short when the price rises', () => {
-    // PnL = −(60 − 50) × 3 = −30. Value = 30 − 30 = 0.
+    // PnL = −(70 − 50) × 1.5 = −30. Value = 30 − 30 = 0.
     expect(positionValue(ethShort)).toEqual({ margin: 30n * USD, pnl: -30n * USD, value: 0n, priced: true });
   });
 
@@ -51,6 +51,13 @@ describe('positionValue', () => {
       value: 40n * USD,
       priced: false,
     });
+  });
+
+  it('should round a fractional loss against the trader', () => {
+    // 1 base unit (0.00000001 BTC) long, price down 0.5 USD: exact PnL −0.5 unit → −1 unit. Value 40 − 1 unit.
+    const tiny = { ...btcLong, qty: 1n, mark: 100n * USD - 50_000_000n };
+    expect(positionValue(tiny).pnl).toBe(-1n);
+    expect(positionValue(tiny).value).toBe(40n * USD - 1n);
   });
 });
 
@@ -76,9 +83,7 @@ describe('accountValue', () => {
   });
 
   it('should flag the total when a position has no price', () => {
-    expect(accountValue({ available: 0n, locked: 0n, positions: [{ ...btcLong, mark: null }] }).allPriced).toBe(
-      false,
-    );
+    expect(accountValue({ available: 0n, locked: 0n, positions: [{ ...btcLong, mark: null }] }).allPriced).toBe(false);
   });
 });
 
@@ -99,8 +104,12 @@ describe('breakdownByMarket', () => {
   });
 
   it('should give a market under water a zero share rather than a negative one', () => {
-    // eth short at 70: PnL −(70 − 50) × 3 = −60, value 30 − 60 = −30. Total 100 − 30 = 70. Share 0.
-    const rows = breakdownByMarket({ available: 100n * USD, locked: 0n, positions: [{ ...ethShort, mark: 70n * USD }] });
+    // eth short at 90: PnL −(90 − 50) × 1.5 = −60, value 30 − 60 = −30. Total 100 − 30 = 70. Share 0.
+    const rows = breakdownByMarket({
+      available: 100n * USD,
+      locked: 0n,
+      positions: [{ ...ethShort, mark: 90n * USD }],
+    });
     expect(rows).toEqual([{ marketId: 'eth', value: -30n * USD, pnl: -60n * USD, shareBps: 0n }]);
   });
 });
