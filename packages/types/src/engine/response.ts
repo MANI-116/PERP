@@ -108,7 +108,12 @@ export interface TransmitPosition{
     mmr:string
 }
 
-
+export interface GetEquityResponse{
+    success:boolean,
+    error?:string,
+    data ?: {
+        equity:string
+    }
     
 }
 
