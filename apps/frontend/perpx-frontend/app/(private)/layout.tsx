@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
 
 import { AppShell } from "@/components/shell/AppShell";
+import { WakingGate } from "@/components/waking/WakingGate";
 import { LOGGED_OUT_USER, Provider, type UserInfo } from "@/providers/userState";
 import "../globals.css";
 
@@ -61,7 +62,10 @@ export default async function PrivateLayout({
 
   return (
     <Provider initialUser={user}>
-      <AppShell testMode={isDemo}>{children}</AppShell>
+      {/* The Waking screen replaces the whole shell until the backend services answer. */}
+      <WakingGate>
+        <AppShell testMode={isDemo}>{children}</AppShell>
+      </WakingGate>
     </Provider>
   );
 }

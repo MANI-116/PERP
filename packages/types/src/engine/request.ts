@@ -48,6 +48,9 @@ export interface CreateOrderRequest{
     liquidationId?:string
 }
 
+/** Health round trip: the engine answers PING from its loop and changes nothing. */
+export interface PingRequest{}
+
 export interface RestoreSnapshotRequest{
     snapshot:string,
     lastEventId:string,

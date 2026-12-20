@@ -2,7 +2,11 @@ import { describe, expect, it, mock } from "bun:test";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 let pathname = "/trade/BTC-PERP";
-mock.module("next/navigation", () => ({ usePathname: () => pathname }));
+// useRouter too: module mocks are shared across test files, and other components under test use it.
+mock.module("next/navigation", () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({ push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} }),
+}));
 
 const { AppHeader } = await import("./AppHeader");
 const { MobileTabBar } = await import("./MobileTabBar");

@@ -1,5 +1,5 @@
-import type { CreateMarketRequest, CreateOrderRequest, CreateUserRequest, DeleteOrderRequest, GetDepthRequest, GetEquityRequest, GetOiRequest, GetPositionsRequest, RampUserRequest, RestoreSnapshotRequest } from "./request";
-import type { OrderFilledResponse, OrderFilledPartiallyResponse, OrderRejectedResponse, OrderAcceptedResponse, CreateUserResponse, CreateMarketResponse, RampUserResponse, DeleteOrderResponse, OpenPositionsResponse, GetEquityResponse, GetDepthResponse, GetOiResponse, SnapshotEvent, RestoreSnapshotResponse } from "./response";
+import type { CreateMarketRequest, CreateOrderRequest, CreateUserRequest, DeleteOrderRequest, GetDepthRequest, GetEquityRequest, GetOiRequest, GetPositionsRequest, PingRequest, RampUserRequest, RestoreSnapshotRequest } from "./request";
+import type { OrderFilledResponse, OrderFilledPartiallyResponse, OrderRejectedResponse, OrderAcceptedResponse, CreateUserResponse, CreateMarketResponse, RampUserResponse, DeleteOrderResponse, OpenPositionsResponse, GetEquityResponse, GetDepthResponse, GetOiResponse, SnapshotEvent, RestoreSnapshotResponse, PingResponse } from "./response";
 
 export type EngineEvent = "ORDER_FILLED_PARTIALLY"|"ORDER_FILLED"|"ORDER_ACCEPTED"|"ORDER_REJECTED";
 
@@ -36,7 +36,8 @@ interface EventResponseMap{
     "GET_DEPTH":GetDepthResponse,
     "GET_OI":GetOiResponse,
     "SNAPSHOT":SnapshotEvent,
-    "RESTORE_SNAPSHOT":RestoreSnapshotResponse
+    "RESTORE_SNAPSHOT":RestoreSnapshotResponse,
+    "PING":PingResponse
 }
 
 
@@ -51,5 +52,6 @@ interface EngineRequestMap{
         "GET_EQUITY":GetEquityRequest,
         "GET_DEPTH":GetDepthRequest,
         "GET_OI":GetOiRequest,
-        "RESTORE_SNAPSHOT":RestoreSnapshotRequest
+        "RESTORE_SNAPSHOT":RestoreSnapshotRequest,
+        "PING":PingRequest
 }

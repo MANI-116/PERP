@@ -153,3 +153,8 @@ export interface RestoreSnapshotResponse{
     success:boolean,
     error?:string
 }
+
+/** Answer to PING. Its eventId is always "", because it records no state change. */
+export interface PingResponse{
+    ok:true
+}

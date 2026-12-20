@@ -14,16 +14,28 @@ export type EngineCall = { type: string; payload: Record<string, unknown> };
 export const engine = {
   calls: [] as EngineCall[],
   reply: { success: true } as Record<string, unknown>,
+  /** Per request type replies; a type not listed gets `reply`. A promise that never settles is a hung engine. */
+  replies: {} as Record<string, unknown>,
   reset() {
     this.calls = [];
     this.reply = { success: true };
+    this.replies = {};
   },
 };
 
+export type FakeUser = { userId: string; username: string; name: string; password: string };
+
 export const db = {
   createdMarkets: [] as unknown[],
+  users: [] as FakeUser[],
+  deletedUserIds: [] as string[],
+  /** What `SELECT 1` does: resolve, reject, or hang. */
+  ping: 'ok' as 'ok' | 'fail' | 'hang',
   reset() {
     this.createdMarkets = [];
+    this.users = [];
+    this.deletedUserIds = [];
+    this.ping = 'ok';
   },
 };
 
@@ -32,13 +44,30 @@ mock.module('../../util', () => ({
   responseManager: {
     putRequest: async (request: EngineCall) => {
       engine.calls.push(request);
-      return engine.reply;
+      return request.type in engine.replies ? engine.replies[request.type] : engine.reply;
     },
   },
 }));
 
 mock.module('../../lib/db', () => ({
   prisma: {
+    $queryRaw: () => {
+      if (db.ping === 'fail') return Promise.reject(new Error('connection refused'));
+      if (db.ping === 'hang') return new Promise(() => {});
+      return Promise.resolve([{ '?column?': 1 }]);
+    },
+    user: {
+      create: async (args: { data: Omit<FakeUser, 'userId'> }) => {
+        const user = { userId: `user-${db.users.length + 1}`, ...args.data };
+        db.users.push(user);
+        return { userId: user.userId };
+      },
+      delete: async (args: { where: { userId: string } }) => {
+        db.deletedUserIds.push(args.where.userId);
+        db.users = db.users.filter((u) => u.userId !== args.where.userId);
+        return {};
+      },
+    },
     market: {
       create: async (args: { data: unknown }) => {
         db.createdMarkets.push(args.data);
