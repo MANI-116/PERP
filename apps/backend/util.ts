@@ -98,7 +98,10 @@ type RedisClientType = ReturnType<typeof createClient>;
 
             if (resolver === undefined) {
 
+              // A late answer to a request that already timed out (e.g. a health PING): nobody waits
+              // for it, but it still has to be acknowledged or it stays pending forever.
               console.log('resolver not found for correlationId-', engineResponse.corelationId);
+              await this.receiver.xAck('response-stream', 'response-group', msg.id);
               continue;
             };
 

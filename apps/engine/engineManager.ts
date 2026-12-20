@@ -10,6 +10,7 @@ import { getOpenPositions } from './events/getOpenPositions';
 import { rampUser } from './events/rampUser';
 import { parseCreateOrderPayload } from './events/createOrder';
 import { getEquity } from './events/getEquity';
+import { ping } from './events/ping';
 
 
 const marketManager = MarketManager.create();
@@ -116,6 +117,8 @@ export function engineManager(request: any): EngineResponse | null{
         payload: response,
       };
     }
+    case 'PING':
+      return ping();
     case 'GET_OI': {
       const { marketId } = request.payload;
       const response = getOpenInterest(marketId);

@@ -16,9 +16,13 @@ import {
   getTicker,
   getTickers
 } from '../handlers/queries.js';
+import { createHealthRoutes } from '../handlers/health.js';
 
 export function registerRoutes(app: Express) {
-
+  // Health for the Waking screen. Plain GET /health (Fly's check) stays in index.ts.
+  const health = createHealthRoutes();
+  app.get('/health/engine', health.engine);
+  app.get('/health/account', health.account);
 
   app.get('/candles/:marketId', getCandles);
 

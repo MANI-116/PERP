@@ -5,6 +5,7 @@ import { type EngineResponse, type RedisResponse} from "@repo/types"
 import { prisma } from "./lib/db.js"
 import { handleSubscribe, handleUnsubscribe } from "./handlers/index.js"
 import { config } from "./config.js"
+import { createHealthHandler } from "./health.js"
 const redisUrl = config.REDIS_URL;
 
 
@@ -13,7 +14,22 @@ const receiver = (config.ENVIRONMENT === "local" || config.ENVIRONMENT === "deve
 
 await receiver.connect();
 
-const server = http.createServer();
+/**
+ * "A price exists": the latest trade candle, or failing that a market with a last or mark price. These are
+ * the same sources the tickers and the Trade screen read, so awake means the screens have a price to show.
+ */
+async function hasPrice(): Promise<boolean> {
+    const candle = await prisma.candle.findFirst({ where: { interval: "1m" }, select: { id: true } });
+    if (candle) return true;
+    const market = await prisma.market.findFirst({
+        where: { OR: [{ lastPrice: { not: null } }, { markPrice: { gt: 0n } }] },
+        select: { id: true },
+    });
+    return market !== null;
+}
+
+// Plain HTTP on the same port: GET /health for the Waking screen. WebSocket upgrades are unaffected.
+const server = http.createServer(createHealthHandler({ feedConnected: () => receiver.isReady, hasPrice }));
 
 const wss= new WebSocketServer({server});
 
