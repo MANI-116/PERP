@@ -1,8 +1,7 @@
 import { createClient } from 'redis';
 import { type EngineRequest } from '@repo/types';
 import { config } from './config';
-import { v7 as uuidv7 } from "uuid";
-
+import { v7 as uuidv7 } from 'uuid';
 
 export function generateId() {
   const id = uuidv7();
@@ -28,7 +27,7 @@ type XReadResponse = Stream[] | null;
 
 type RedisClientType = ReturnType<typeof createClient>;
 
- class ResponseManager {
+class ResponseManager {
   private requestMap: Map<string, (value: any) => void>;
   private lastProcessedEventId = 0n;
   private static instance: ResponseManager | null = null;
@@ -36,15 +35,14 @@ type RedisClientType = ReturnType<typeof createClient>;
     private sender: RedisClientType,
     private receiver: RedisClientType,
   ) {
-
-    console.log('backend: response manager initialized',Math.random()*1e6);
+    console.log('backend: response manager initialized', Math.random() * 1e6);
     this.requestMap = new Map<string, (value: any) => void>();
     this.responsePuller();
   }
 
   static async getInstance() {
-    if(!ResponseManager.instance){
-      const {receiver,sender} =await ResponseManager.create();
+    if (!ResponseManager.instance) {
+      const { receiver, sender } = await ResponseManager.create();
       ResponseManager.instance = new ResponseManager(sender, receiver);
     }
     return ResponseManager.instance;
@@ -64,7 +62,7 @@ type RedisClientType = ReturnType<typeof createClient>;
           ],
           { BLOCK: 50000 },
         )) as XReadResponse;
-        
+
         if (!response) {
           continue;
         }
@@ -74,12 +72,10 @@ type RedisClientType = ReturnType<typeof createClient>;
         const messages = stream.messages;
 
         for (const msg of messages) {
-   
           const engineResponse = msg.message;
           let payload: StreamMessage = {};
-        
-           payload = JSON.parse(engineResponse.payload || '{}');
-        
+
+          payload = JSON.parse(engineResponse.payload || '{}');
 
           if (engineResponse.event !== 'SNAPSHOT' && engineResponse.eventId) {
             const evId = BigInt(engineResponse.eventId);
@@ -91,21 +87,19 @@ type RedisClientType = ReturnType<typeof createClient>;
             this.lastProcessedEventId = evId;
           }
 
-          if (engineResponse.corelationId){
-            console.log("calling the resolver-",engineResponse.corelationId, "message-",payload);
+          if (engineResponse.corelationId) {
+            console.log('calling the resolver-', engineResponse.corelationId, 'message-', payload);
 
             const resolver = this.requestMap.get(engineResponse.corelationId);
 
             if (resolver === undefined) {
-
               // A late answer to a request that already timed out (e.g. a health PING): nobody waits
               // for it, but it still has to be acknowledged or it stays pending forever.
               console.log('resolver not found for correlationId-', engineResponse.corelationId);
               await this.receiver.xAck('response-stream', 'response-group', msg.id);
               continue;
-            };
+            }
 
-          
             // Resolve with the engine event plus the payload so
             // callers can distinguish ORDER_ACCEPTED / FILLED / REJECTED.
             // `event` is applied last so it can never be shadowed.
@@ -116,17 +110,16 @@ type RedisClientType = ReturnType<typeof createClient>;
           await this.receiver.xAck('response-stream', 'response-group', msg.id);
         }
       } catch (error) {
-        console.log("error:",error);
+        console.log('error:', error);
       }
     }
   }
   async putRequest(request: EngineRequest) {
     try {
-       const corelationId = generateId();
-       const resolverPromise= new Promise<any>((res, rej) => {
-
+      const corelationId = generateId();
+      const resolverPromise = new Promise<any>((res, rej) => {
         this.requestMap.set(corelationId, res);
-       
+
         setTimeout(() => {
           if (this.requestMap.has(corelationId)) {
             this.requestMap.delete(corelationId);
@@ -142,13 +135,13 @@ type RedisClientType = ReturnType<typeof createClient>;
           leverage: leverage.toString(),
           price: price.toString(),
         };
-        
+
         const streamId = await this.sender.xAdd('engine-stream', '*', {
           corelationId,
           type: request.type,
           payload: JSON.stringify(payload),
         });
-        console.log('messsage is added to the queue:',streamId,corelationId);
+        console.log('messsage is added to the queue:', streamId, corelationId);
       } else if (request.type === 'RAMP_USER') {
         const { userId, credit } = request.payload;
         const payload = { userId, credit: credit.toString() };
@@ -158,16 +151,15 @@ type RedisClientType = ReturnType<typeof createClient>;
           payload: JSON.stringify(payload),
         });
       } else {
+        console.log('sending message for:', request.type);
 
-        console.log("sending message for:",request.type);
-       
         const streamId = await this.sender.xAdd('engine-stream', '*', {
           corelationId,
           type: request.type,
           payload: JSON.stringify(request.payload),
         });
 
-        console.log("messag sent to the queue:",streamId);
+        console.log('messag sent to the queue:', streamId);
       }
       return resolverPromise;
     } catch (error) {
@@ -179,17 +171,21 @@ type RedisClientType = ReturnType<typeof createClient>;
   private static async create() {
     const redisUrl = config.REDIS_URL;
 
-    console.log("redisurl:backend::::::::::::::",redisUrl);
+    console.log('redisurl:backend::::::::::::::', redisUrl);
 
-    if(!redisUrl){
+    if (!redisUrl) {
       throw new Error('REDIS_URL is not defined in the environment variables');
     }
-    const receiver = (config.ENVIRONMENT === "local" || config.ENVIRONMENT === "development") ? createClient({ url: redisUrl }):createClient({ url: redisUrl, socket: {tls:true, rejectUnauthorized:false}  });
-    
-    const sender = (config.ENVIRONMENT === "local" || config.ENVIRONMENT === "development") ? createClient({ url: redisUrl }):createClient({ url: redisUrl, socket: {tls:true, rejectUnauthorized:false}  });
-    
-    
-  
+    const receiver =
+      config.ENVIRONMENT === 'local' || config.ENVIRONMENT === 'development'
+        ? createClient({ url: redisUrl })
+        : createClient({ url: redisUrl, socket: { tls: true, rejectUnauthorized: false } });
+
+    const sender =
+      config.ENVIRONMENT === 'local' || config.ENVIRONMENT === 'development'
+        ? createClient({ url: redisUrl })
+        : createClient({ url: redisUrl, socket: { tls: true, rejectUnauthorized: false } });
+
     receiver.on('error', (error) => {
       console.log('error on receiver connecting to redis-', error);
     });
@@ -204,8 +200,7 @@ type RedisClientType = ReturnType<typeof createClient>;
     });
     await receiver.connect();
     await sender.connect();
-    return {receiver,sender};
-    
+    return { receiver, sender };
   }
 }
 

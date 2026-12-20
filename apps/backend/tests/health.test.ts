@@ -23,9 +23,12 @@ describe('createProbe', () => {
   });
 
   it('should report not awake when the check throws', async () => {
-    const probe = createProbe(async () => {
-      throw new Error('connection refused');
-    }, { timeoutMs: 50 });
+    const probe = createProbe(
+      async () => {
+        throw new Error('connection refused');
+      },
+      { timeoutMs: 50 },
+    );
 
     expect(await probe()).toBe(false);
   });
@@ -47,11 +50,14 @@ describe('createProbe', () => {
 
   it('should share one running check between callers that arrive together', async () => {
     let runs = 0;
-    const probe = createProbe(async () => {
-      runs += 1;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      return true;
-    }, { timeoutMs: 100 });
+    const probe = createProbe(
+      async () => {
+        runs += 1;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return true;
+      },
+      { timeoutMs: 100 },
+    );
 
     const answers = await Promise.all([probe(), probe(), probe()]);
 
@@ -61,10 +67,13 @@ describe('createProbe', () => {
 
   it('should run a fresh check after a timed-out one, instead of waiting on the hung one', async () => {
     let runs = 0;
-    const probe = createProbe(() => {
-      runs += 1;
-      return runs === 1 ? never() : Promise.resolve(true);
-    }, { timeoutMs: 20 });
+    const probe = createProbe(
+      () => {
+        runs += 1;
+        return runs === 1 ? never() : Promise.resolve(true);
+      },
+      { timeoutMs: 20 },
+    );
 
     expect(await probe()).toBe(false);
     expect(await probe()).toBe(true);
@@ -74,10 +83,13 @@ describe('createProbe', () => {
   it('should reuse an awake answer for cacheMs, then check again', async () => {
     let now = 1_000;
     let runs = 0;
-    const probe = createProbe(async () => {
-      runs += 1;
-      return true;
-    }, { timeoutMs: 50, cacheMs: 1_000, now: () => now });
+    const probe = createProbe(
+      async () => {
+        runs += 1;
+        return true;
+      },
+      { timeoutMs: 50, cacheMs: 1_000, now: () => now },
+    );
 
     await probe();
     now += 999;
@@ -91,10 +103,13 @@ describe('createProbe', () => {
 
   it('should never cache a not-awake answer', async () => {
     let runs = 0;
-    const probe = createProbe(async () => {
-      runs += 1;
-      return runs > 1;
-    }, { timeoutMs: 50, cacheMs: 60_000, now: () => 0 });
+    const probe = createProbe(
+      async () => {
+        runs += 1;
+        return runs > 1;
+      },
+      { timeoutMs: 50, cacheMs: 60_000, now: () => 0 },
+    );
 
     expect(await probe()).toBe(false);
     expect(await probe()).toBe(true);
