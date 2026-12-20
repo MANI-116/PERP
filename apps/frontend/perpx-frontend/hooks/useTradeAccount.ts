@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from 'react';
 
-import { fetchOpenOrders, fetchOpenPositions, type OpenOrder, type OpenPosition } from "@/lib/trade/api";
+import { fetchOpenOrders, fetchOpenPositions, type OpenOrder, type OpenPosition } from '@/lib/trade/api';
 
 export const ACCOUNT_POLL_INTERVAL_MS = 5_000;
 
@@ -27,7 +27,7 @@ export function useTradeAccount(marketId: string, enabled: boolean) {
         setPositions(nextPositions);
         setOrders(nextOrders);
       } catch (error) {
-        if (!cancelled) console.error("useTradeAccount: refresh failed", error);
+        if (!cancelled) console.error('useTradeAccount: refresh failed', error);
       }
     };
 

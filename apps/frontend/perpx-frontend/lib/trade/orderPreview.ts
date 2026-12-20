@@ -13,7 +13,7 @@ import {
   maxLeverage as maxLeverageFor,
   unrealizedPnl,
   type Side,
-} from "@repo/domain";
+} from '@repo/domain';
 
 const MAX_DECIMALS = 8;
 const PLAIN_NUMBER = /^\d+(\.\d+)?$/;
@@ -24,16 +24,16 @@ export function parseUsd(text: string): bigint | null {
   const trimmed = text.trim();
   if (!PLAIN_NUMBER.test(trimmed) && !GROUPED_NUMBER.test(trimmed)) return null;
 
-  const [whole, fraction = ""] = trimmed.replace(/,/g, "").split(".");
+  const [whole, fraction = ''] = trimmed.replace(/,/g, '').split('.');
   if (fraction.length > MAX_DECIMALS) return null;
 
-  return BigInt(whole) * PRICE_SCALE + BigInt(fraction.padEnd(MAX_DECIMALS, "0"));
+  return BigInt(whole) * PRICE_SCALE + BigInt(fraction.padEnd(MAX_DECIMALS, '0'));
 }
 
 /** How far the mark is from liquidation, as a percent of the mark. Zero once the position is liquidatable. */
 export function distanceToLiquidationPct(side: Side, mark: bigint, liquidationPrice: bigint): number {
   if (mark <= 0n) return 0;
-  const gap = side === "LONG" ? mark - liquidationPrice : liquidationPrice - mark;
+  const gap = side === 'LONG' ? mark - liquidationPrice : liquidationPrice - mark;
   if (gap <= 0n) return 0;
   // Percent with 5 decimals, computed in bigint so large prices keep their precision.
   return Number((gap * 10_000_000n) / mark) / 100_000;
@@ -60,11 +60,11 @@ export type OrderInput = MarketRules & {
 };
 
 export type OrderProblem =
-  | { kind: "no-amount" }
-  | { kind: "no-price" }
-  | { kind: "leverage"; max: bigint }
-  | { kind: "below-minimum"; minAmount: bigint }
-  | { kind: "insufficient"; available: bigint };
+  | { kind: 'no-amount' }
+  | { kind: 'no-price' }
+  | { kind: 'leverage'; max: bigint }
+  | { kind: 'below-minimum'; minAmount: bigint }
+  | { kind: 'insufficient'; available: bigint };
 
 export type OrderPreview = {
   qty: bigint;
@@ -95,16 +95,16 @@ export function previewOrder(input: OrderInput): OrderPreview {
     problem: null,
   };
 
-  if (input.amount <= 0n) return { ...empty, problem: { kind: "no-amount" } };
-  if (input.price <= 0n) return { ...empty, problem: { kind: "no-price" } };
+  if (input.amount <= 0n) return { ...empty, problem: { kind: 'no-amount' } };
+  if (input.price <= 0n) return { ...empty, problem: { kind: 'no-price' } };
   if (input.leverage < 1n || input.leverage > maxLeverage) {
-    return { ...empty, problem: { kind: "leverage", max: maxLeverage } };
+    return { ...empty, problem: { kind: 'leverage', max: maxLeverage } };
   }
 
   const qty = (input.amount * input.leverage) / input.price;
   if (qty === 0n) {
     const minAmount = (input.price + input.leverage - 1n) / input.leverage;
-    return { ...empty, problem: { kind: "below-minimum", minAmount } };
+    return { ...empty, problem: { kind: 'below-minimum', minAmount } };
   }
 
   const notional = input.price * qty;
@@ -126,7 +126,7 @@ export function previewOrder(input: OrderInput): OrderPreview {
     liquidationPrice,
     distancePct: distanceToLiquidationPct(input.side, input.price, liquidationPrice),
     maxLeverage,
-    problem: input.amount > input.available ? { kind: "insufficient", available: input.available } : null,
+    problem: input.amount > input.available ? { kind: 'insufficient', available: input.available } : null,
   };
 }
 

@@ -1,8 +1,8 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   // @repo/domain ships TypeScript source shared with the engine.
-  transpilePackages: ["@repo/domain"],
+  transpilePackages: ['@repo/domain'],
 };
 
 export default nextConfig;

@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { useState } from "react";
+import { useState } from 'react';
 
-import { Button } from "@/components/ui/Button";
-import { ENGINE_PRICE_SCALE, formatUnits } from "@/lib/format";
-import { cancelOrder, TradeRequestError, type OpenOrder } from "@/lib/trade/api";
+import { Button } from '@/components/ui/Button';
+import { ENGINE_PRICE_SCALE, formatUnits } from '@/lib/format';
+import { cancelOrder, TradeRequestError, type OpenOrder } from '@/lib/trade/api';
 
 const usd = (value: string) => formatUnits(value, ENGINE_PRICE_SCALE, 2);
 
@@ -25,7 +25,7 @@ export function OpenOrdersList({ orders, pro, ticker, onChanged }: OpenOrdersLis
       await cancelOrder(order.orderId, order.marketId);
       onChanged(`Cancelled the order at ${usd(order.price)}.`);
     } catch (failure) {
-      onChanged(failure instanceof TradeRequestError ? failure.message : "Could not cancel the order. Try again.");
+      onChanged(failure instanceof TradeRequestError ? failure.message : 'Could not cancel the order. Try again.');
     } finally {
       setBusyId(null);
     }
@@ -36,18 +36,20 @@ export function OpenOrdersList({ orders, pro, ticker, onChanged }: OpenOrdersLis
       <h2 className="num-lg pb-2.5 text-2xl">Open orders</h2>
       {orders.length === 0 ? (
         <p className="text-muted">
-          {pro ? "No open orders. Set a limit price above to place one." : "No open orders. Switch to Pro to set a limit price."}
+          {pro
+            ? 'No open orders. Set a limit price above to place one.'
+            : 'No open orders. Switch to Pro to set a limit price.'}
         </p>
       ) : (
         <ul>
           {orders.map((order) => {
-            const long = order.side === "LONG";
+            const long = order.side === 'LONG';
             return (
               <li key={order.orderId} className="flex min-h-20 items-center gap-4 border-t border-line">
                 <div className="min-w-0 flex-1 text-lg font-medium">
                   {ticker}
-                  <div className={`text-sm font-normal ${long ? "text-long" : "text-short"}`}>
-                    {long ? "Long" : "Short"} limit
+                  <div className={`text-sm font-normal ${long ? 'text-long' : 'text-short'}`}>
+                    {long ? 'Long' : 'Short'} limit
                   </div>
                 </div>
                 {pro && (
@@ -72,7 +74,7 @@ export function OpenOrdersList({ orders, pro, ticker, onChanged }: OpenOrdersLis
                   onClick={() => cancel(order)}
                   aria-label={`Cancel the order at ${usd(order.price)}`}
                 >
-                  {busyId === order.orderId ? "Cancelling…" : "Cancel"}
+                  {busyId === order.orderId ? 'Cancelling…' : 'Cancel'}
                 </Button>
               </li>
             );

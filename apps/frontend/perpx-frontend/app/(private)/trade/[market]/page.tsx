@@ -1,38 +1,27 @@
-import { cookies } from "next/headers";
-import jwt from "jsonwebtoken";
+import { cookies } from 'next/headers';
+import jwt from 'jsonwebtoken';
 
-import { LoginPrompt } from "@/components/LoginPrompt";
-import { MarketNotFound } from "@/components/MarketNotFound";
-import { ServerError } from "@/components/ServerError";
-import { API_BASE } from "@/lib/config";
-import { TradeScreen } from "@/components/trade/TradeScreen";
-import type { BackendMarket } from "@/types";
+import { LoginPrompt } from '@/components/LoginPrompt';
+import { MarketNotFound } from '@/components/MarketNotFound';
+import { ServerError } from '@/components/ServerError';
+import { API_BASE } from '@/lib/config';
+import { TradeScreen } from '@/components/trade/TradeScreen';
+import type { BackendMarket } from '@/types';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
-async function getMarket(
-  symbol: string,
-): Promise<BackendMarket | null> {
+async function getMarket(symbol: string): Promise<BackendMarket | null> {
   try {
     const res = await fetch(`${API_BASE}/markets`);
     const data = await res.json();
 
-    return (
-      data.markets?.find(
-        (m: BackendMarket) =>
-          m.symbol === symbol,
-      ) ?? null
-    );
+    return data.markets?.find((m: BackendMarket) => m.symbol === symbol) ?? null;
   } catch {
     return null;
   }
 }
 
-export default async function TradePage({
-  params,
-}: {
-  params: Promise<{ market: string }>;
-}) {
+export default async function TradePage({ params }: { params: Promise<{ market: string }> }) {
   const passcode = process.env.JWT_PASS;
 
   if (!passcode) {
@@ -40,7 +29,7 @@ export default async function TradePage({
   }
 
   const cookieStore = await cookies();
-  const authToken = cookieStore.get("Authorization")?.value;
+  const authToken = cookieStore.get('Authorization')?.value;
 
   if (!authToken) {
     return <LoginPrompt />;
@@ -52,21 +41,16 @@ export default async function TradePage({
   } = null;
 
   try {
-    user = jwt.verify(
-      authToken,
-      passcode
-    ) as {
+    user = jwt.verify(authToken, passcode) as {
       userId: string;
       username: string;
     };
   } catch (error) {
-    console.log("error occured:", error);
+    console.log('error occured:', error);
   }
 
   if (!user) {
-    return (
-      <LoginPrompt message="Session expired, please sign in again" />
-    );
+    return <LoginPrompt message="Session expired, please sign in again" />;
   }
 
   const { market: marketSymbol } = await params;
@@ -77,7 +61,5 @@ export default async function TradePage({
     return <MarketNotFound symbol={marketSymbol} />;
   }
 
-  return (
-    <TradeScreen market={market} isLoggedIn />
-  );
+  return <TradeScreen market={market} isLoggedIn />;
 }
