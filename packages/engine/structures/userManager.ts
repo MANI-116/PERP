@@ -63,10 +63,6 @@ export class UserManager {
     return this._getPositionsByState(userId);
   }
 
-  getClosedPositions(userId: string) {
-    return this._getPositionsByState(userId, 'CLOSED');
-  }
-
   private _getPositionsByState(userId: string) {
     const user = this.users.get(userId);
     if (user === undefined) {
@@ -98,6 +94,8 @@ export class UserManager {
       positions.push({
         id: p.id,
         userId: p.userId,
+        marketId,
+        effectiveLeverage: effectiveLeverage(p.avgPrice, p.qty, p.initialMargin).toString(),
         side: p.side,
         state: p.state,
         qty: p.qty.toString(),
@@ -211,4 +209,12 @@ export class UserManager {
     });
     return userManager;
   }
+}
+
+/**
+ * B2a: leverage implied by the current margin, floor(entry × qty / initial margin).
+ * After margin is added it reports the lower, effective figure. 0 when there is no margin.
+ */
+export function effectiveLeverage(avgPrice: bigint, qty: bigint, initialMargin: bigint): bigint {
+  return initialMargin > 0n ? (avgPrice * qty) / initialMargin : 0n;
 }

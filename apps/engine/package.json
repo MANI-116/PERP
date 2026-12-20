@@ -9,7 +9,7 @@
   "peerDependencies": {
     "typescript": "^5"
   },
-   "scripts": {
+  "scripts": {
     "dev": "export NODE_ENV=local && bun index.ts",
     "prod": "export NODE_ENV=production && bun index.ts",
     "sit": "export NODE_ENV=development && bun index.ts"
@@ -19,6 +19,7 @@
     "@repo/engine-package": "*",
     "@repo/types": "*",
     "dotenv": "^17.4.2",
-    "redis": "^5.12.1"
+    "redis": "^5.12.1",
+    "@repo/domain": "*"
   }
 }

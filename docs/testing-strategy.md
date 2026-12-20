@@ -25,10 +25,40 @@ Engine-specific coverage notes live in [`apps/engine/tests/README.md`](../apps/e
 
 ---
 
-## 2. Units (verify before relying on them)
+## 2. Units (verified, pinned by `apps/engine/tests/structuresTests/units.test.ts`)
+
+Constants live in `@repo/domain` (`PRICE_SCALE`, `MMR_SCALE`).
 
 | Quantity | Representation | Source |
 |---|---|---|
+| Price (orders, positions, liquidation) | USD × `PRICE_SCALE` (1e8). The API sends **whole USD**; `parseCreateOrderPayload` multiplies by 1e8 | `apps/engine/events/createOrder.ts` |
+| Money (collateral, margin, PnL, notional) | USD × 1e8. Onramp `credit` is whole USD × 1e8 | `apps/engine/events/rampUser.ts` |
+| Quantity | unscaled integer base units, so the smallest BTC order is **1 BTC** | `orderSchema`, `parseCreateOrderPayload` |
+| Maintenance margin rate (`mmr`) | per-mille: `mmr / 1000` | `Position.MMR_SCALE = 1000n` |
+| Fee rate (`takerRate`, `makerRate`) | `rate / taxationScale`. On bootstrap from the DB, `taxationScale = market.scale` | `market.ts` `calculatetax`, `apps/engine/index.ts:101` |
+| DB `market.markPrice` | USD × `market.scale` (the seed uses 1e6), **not** 1e8 | `scripts/reset-prod-demo.ts`, `queries.ts:544` |
+| Leverage | integer multiple | `orderSchema` |
+
+What the seed in `scripts/reset-prod-demo.ts` means today:
+
+- `mmr: 50n` → 50 / 1000 = **5%**. Above 10x leverage (initial margin under 10%), that leaves less than a 5% move to liquidation,
+  and from 20x up a position is liquidatable at open.
+- `takerRate: 10n`, `makerRate: 5n` with `scale: 1_000_000n` → **0.001%** taker and **0.0005%** maker.
+- `createMarket` defaults (`mmr 5`, `taker 5`, `maker 2`, `taxationScale 100`) → 0.5% mmr, **5%** taker, **2%** maker.
+
+The likely intent is **basis points** for all three (`/10_000`): mmr 50 bps = 0.5% (the design's assumption), taker 10 bps = 0.1%,
+maker 5 bps = 0.05%. That is a data and scale decision, not a formula change. Do not change it without a migration plan,
+because stored markets and snapshots depend on it.
+
+Known unit bugs, not yet fixed:
+
+- The engine bootstraps `markPrice` from the DB in `market.scale` units (1e6) into code that expects 1e8, so mark
+  prices are 100× too small until a correct update arrives.
+- `UPDATE_MARKPRICE` (`apps/engine/engineManager.ts`) looks a market up by Binance symbol (`BTCUSDT`), but markets are
+  keyed by id, so the update is dropped. Even if it matched, `BigInt("65000.10")` throws on the decimal string and the
+  value is not scaled to 1e8. **Liquidations therefore never trigger from live prices.**
+
+---|---|---|
 | Price | integer × `ENGINE_PRICE_SCALE` (1e8 per frontend `lib/format.ts`) | **verify against the engine** |
 | Maintenance margin rate (`mmr`) | per-mille: `mmr / 1000` (`Position.MMR_SCALE = 1000n`) | `packages/engine/structures/position.ts` |
 | Fee rate (`takerRate`, `makerRate`) | `rate / market.taxationScale`; engine passes `market.scale` as `taxationScale` | `market.ts` `calculatetax`, `apps/engine/index.ts:101` |
@@ -165,10 +195,25 @@ side sign `s` (+1 long, −1 short).
 
 Each one is triaged as either a code bug (fix the code) or a test that contradicts the domain (log it below).
 
+**Triage result: all 16 were code bugs. No test was changed.**
+
+- **15 recovery failures.** `Position.giveSnapshot` serialized `reservedByOrderId` with `entries().map(...)`, which returns an
+  iterator, and an iterator serializes to `{}`. The value also used `toString` without calling it. The schema then rejected the
+  snapshot, so `Position.createFromSnapshot` returned `null` for **every** position. In production, restoring from a snapshot
+  would have lost every open position and its close reservations.
+- **Multi-level market sweep.** A market order locks margin at best price + 5% slippage, but matching walked every level,
+  so the fills could cost more than the locked margin and the engine threw `locked balance logic got skewed`. Fixed with
+  **price protection**: a market order never fills beyond the price it locked margin for. Also, a partially filled market
+  order used to keep margin locked for its unfilled quantity with no way to release it. Market orders are now
+  immediate-or-cancel, and their lock is released once matching completes.
+
+After the fix (commit on `feat/redesign` agent branch): `apps/engine` **226 pass, 0 fail**, with 10 new tests in
+`position.recovery.test.ts`, `scenarios/market-order-protection.test.ts` and `support/support.test.ts`.
+
 ---
 
 ## 7. Test corrections log
 
 | Date | Test | Why the test was wrong (domain reasoning) | Reviewed by |
 |---|---|---|---|
-| | | | |
+| 2026-12-20 | `integration.test.ts` › `GET_CLOSED_POSITIONS` › "returns empty for user with no closed positions" (**removed**) | Not wrong, but obsolete: the feature was removed. The engine deletes positions when they close, so `getClosedPositions` could only ever return open positions (it ignored its `'CLOSED'` argument). The product owner decided there is no closed-position history (only open/closed orders), so the route, handler, engine event, `UserManager.getClosedPositions` and this test were removed together. No assertion was weakened to make code pass. | orchestrator to review |

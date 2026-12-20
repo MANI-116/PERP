@@ -4,11 +4,11 @@ import { LiquidationEngine } from './liquidationEngine';
 import { createUser } from './events/createUser';
 import { createMarket } from './events/createMarket';
 import { deleteOrder } from './events/deleteOrder';
-import { getClosedPositions } from './events/getClosedPositions';
 import { getDepth } from './events/getDepth';
 import { getOpenInterest } from './events/getOpenInterest';
 import { getOpenPositions } from './events/getOpenPositions';
 import { rampUser } from './events/rampUser';
+import { parseCreateOrderPayload } from './events/createOrder';
 import { getEquity } from './events/getEquity';
 
 
@@ -31,13 +31,7 @@ export function engineManager(request: any): EngineResponse | null{
   switch (request.type) {
     case 'CREATE_ORDER': {
       console.log('create order is invoked');
-      const payload = {
-        ...request.payload,
-        price: request.payload.price ? BigInt(request.payload.price)*100_000_000n : 0n,
-        qty: BigInt(request.payload.qty),
-        leverage: BigInt(request.payload.leverage),
-      };
-      return engine.placeOrder(payload);
+      return engine.placeOrder(parseCreateOrderPayload(request.payload));
     }
     case 'CREATE_USER': {
       const { userId } = request.payload;
@@ -70,8 +64,8 @@ export function engineManager(request: any): EngineResponse | null{
       };
     }
     case 'DELETE_ORDER': {
-      const { orderId, marketId } = request.payload;
-      const response = deleteOrder(orderId, marketId);
+      const { orderId, marketId, userId } = request.payload;
+      const response = deleteOrder({ orderId, marketId, userId });
       return {
         
         event: 'DELETE_ORDER',
@@ -86,16 +80,6 @@ export function engineManager(request: any): EngineResponse | null{
       return {
         
         event: 'GET_OPEN_POSITIONS',
-        eventId: engine.getNextEventId().toString(),
-        payload: response,
-      };
-    }
-    case 'GET_CLOSED_POSITIONS': {
-      const { userId } = request.payload;
-      const response = getClosedPositions(userId);
-      return {
-        
-        event: 'GET_CLOSED_POSITIONS',
         eventId: engine.getNextEventId().toString(),
         payload: response,
       };

@@ -94,6 +94,9 @@ export interface GetOiResponse{
 export interface TransmitPosition{
     id:string,
     userId:string,
+    marketId:string,
+    /** floor(avgPrice × qty / initialMargin) */
+    effectiveLeverage:string,
     side:string,
     state:string,
     qty:string,
@@ -103,15 +106,6 @@ export interface TransmitPosition{
     markPrice:string,
     unrealizedPnL:string,
     mmr:string
-}
-
-export interface ClosedPositionsResponse{
-    success:boolean,
-    error?:string,
-    data ?: {
-        positions:TransmitPosition[]
-    }
-    
 }
 
 export interface GetEquityResponse{

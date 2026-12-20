@@ -26,12 +26,13 @@ export async function createMarket(
 
     console.log('market is created-', response);
 
-    const res = await responseManager.putRequest({
+    // Named so it does not shadow the Express `res` (which made every success a 500).
+    const engineResponse = await responseManager.putRequest({
       type: 'CREATE_MARKET',
       payload: { marketId: response.id },
     });
 
-    console.log('response from response manager-', res);
+    console.log('response from response manager-', engineResponse);
 
     res.status(200).send('market added successfully');
   } catch (error) {

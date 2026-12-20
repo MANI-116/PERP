@@ -39,6 +39,7 @@
       "name": "@repo/backend",
       "dependencies": {
         "@repo/db": "*",
+        "@repo/domain": "*",
         "@repo/types": "*",
         "@types/express": "^5.0.6",
         "@types/ws": "^8.18.1",
@@ -96,6 +97,7 @@
       "name": "engine",
       "dependencies": {
         "@repo/db": "*",
+        "@repo/domain": "*",
         "@repo/engine-package": "*",
         "@repo/types": "*",
         "dotenv": "^17.4.2",
@@ -182,9 +184,20 @@
         "typescript": "^5",
       },
     },
+    "packages/domain": {
+      "name": "@repo/domain",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/bun": "latest",
+      },
+      "peerDependencies": {
+        "typescript": "^5",
+      },
+    },
     "packages/engine": {
       "name": "@repo/engine-package",
       "dependencies": {
+        "@repo/domain": "*",
         "@repo/types": "*",
       },
       "devDependencies": {
@@ -445,6 +458,8 @@
     "@repo/backend": ["@repo/backend@workspace:apps/backend"],
 
     "@repo/db": ["@repo/db@workspace:packages/db"],
+
+    "@repo/domain": ["@repo/domain@workspace:packages/domain"],
 
     "@repo/engine-package": ["@repo/engine-package@workspace:packages/engine"],
 
@@ -1640,6 +1655,8 @@
 
     "@repo/db/redis": ["redis@4.7.1", "", { "dependencies": { "@redis/bloom": "1.2.0", "@redis/client": "1.6.1", "@redis/graph": "1.1.1", "@redis/json": "1.0.7", "@redis/search": "1.2.0", "@redis/time-series": "1.1.0" } }, "sha512-S1bJDnqLftzHXHP8JsT5II/CtHWQrASX5K96REjWjlmWKrviSOLWmM7QnRLstAWsu1VBBV1ffV6DzCvxNP0UJQ=="],
 
+    "@repo/domain/@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
+
     "@repo/engine-package/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
 
     "@repo/types/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
@@ -1771,6 +1788,8 @@
     "@repo/db/redis/@redis/search": ["@redis/search@1.2.0", "", { "peerDependencies": { "@redis/client": "^1.0.0" } }, "sha512-tYoDBbtqOVigEDMAcTGsRlMycIIjwMCgD8eR2t0NANeQmgK/lvxNAvYyb6bZDD4frHRhIHkJu2TBRvB0ERkOmw=="],
 
     "@repo/db/redis/@redis/time-series": ["@redis/time-series@1.1.0", "", { "peerDependencies": { "@redis/client": "^1.0.0" } }, "sha512-c1Q99M5ljsIuc4YdaCwfUEXsofakb9c8+Zse2qxTadu8TalLXuAESzLvFAvNVbkmSlvlzIQOLpBCmWI9wTOt+g=="],
+
+    "@repo/domain/@types/bun/bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "@repo/engine-package/@types/bun/bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 

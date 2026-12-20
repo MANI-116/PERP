@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LEVERAGE_CAP, MIN_LEVERAGE } from '@repo/domain';
 
 export const TypeSchema = z.enum(['LIMIT', 'MARKET']);
 export const SideSchema = z.enum(['SHORT', 'LONG']);
@@ -29,10 +30,14 @@ export const CreateOrderSchema = z.object({
   type: TypeSchema,
   marketId: z.string().min(4),
   side: SideSchema,
+  // Basic bounds only; the engine enforces the per-market cap from maintenance margin.
   leverage: z
     .string()
     .regex(/^\d+$/)
-    .transform((l) => BigInt(l)),
+    .transform((l) => BigInt(l))
+    .refine((l) => l >= MIN_LEVERAGE && l <= LEVERAGE_CAP, {
+      message: `leverage must be between ${MIN_LEVERAGE}x and ${LEVERAGE_CAP}x`,
+    }),
   qty: z
     .string()
     .regex(/^\d+$/)

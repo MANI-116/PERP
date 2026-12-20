@@ -416,7 +416,11 @@ export class OrderBook {
       },
     };
   }
-  matchMarketOrder(order: Order) {
+  /**
+   * @param protectionPrice worst acceptable price. A LONG never fills above it and
+   *        a SHORT never fills below it; levels beyond it are left untouched.
+   */
+  matchMarketOrder(order: Order, protectionPrice?: bigint) {
     const { qty, price, side, userId } = order;
 
     const executionPricesStr = order.side === "LONG" ? this.askTree.clone() : this.bidTree.clone();
@@ -436,6 +440,11 @@ export class OrderBook {
     }
 
     for (const executionPrice of executionPrices) {
+      if (protectionPrice !== undefined) {
+        const beyond = order.side === 'LONG' ? executionPrice > protectionPrice : executionPrice < protectionPrice;
+        // Levels are walked best-first, so every later level is beyond as well.
+        if (beyond) break;
+      }
       let opSidelevelData = order.side === 'LONG' ? this.asks.get(executionPrice) : this.bids.get(executionPrice);
       if (opSidelevelData === undefined) {
         //no opposite price level present for the asset ,so reject he market Order

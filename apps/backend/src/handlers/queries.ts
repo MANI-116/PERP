@@ -35,23 +35,6 @@ export async function getOpenPositions(req: AuthRequest, res: Response) {
   }
 }
 
-export async function getClosedPositions(req: AuthRequest, res: Response) {
-  try {
-    const { marketId } = req.params;
-    if (!marketId || typeof marketId !== 'string') {
-      return res.status(400).send({ error: 'plz send correct marketId' });
-    }
-    const userId = req.body.userId as string;
-    const response = await responseManager.putRequest({
-      type: 'GET_CLOSED_POSITIONS',
-      payload: { userId, marketId },
-    });
-    res.json({ ...response });
-  } catch (error) {
-    return res.status(500).json({ error: 'internal server error' });
-  }
-}
-
 export async function getOpenOrders(req: AuthRequest, res: Response) {
   try {
     const userId = req.body.userId;

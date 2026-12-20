@@ -420,20 +420,6 @@ describe("Exchange Global Balance", () => {
   });
 });
 
-// ── GET_CLOSED_POSITIONS ────────────────────────────────
-
-describe("GET_CLOSED_POSITIONS", () => {
-
-  it("returns empty for user with no closed positions", () => {
-    const { userManager } = seededExchange();
-    const res = userManager.getClosedPositions("maker");
-    expect(res.success).toBe(true);
-    if (res.success && res.data) {
-      expect(res.data.positions.length).toBe(0);
-    }
-  });
-});
-
 // ── Market Order Scenarios ──────────────────────────────
 
 describe("Market Order", () => {
@@ -449,7 +435,7 @@ describe("Market Order", () => {
     engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 5n, price: 100n }));
     const res = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 0n, type: "MARKET" }));
     expect(res.event).toBe("ORDER_FILLED_PARTIALLY" as any);
-    expect(res.payload.filled).toBe("5");
+    expect((res.payload as { filled: string }).filled).toBe("5");
   });
 });
 
