@@ -1,9 +1,6 @@
-import { SignUp } from "@/components/SignUp";
+import { SignInScreen } from '@/components/auth/SignInScreen';
 
+/** Sign-up is the sign-in screen with the create-account form open. */
 export default function SignUpPage() {
-  return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4">
-      <SignUp />
-    </div>
-  );
+  return <SignInScreen initialMode="create" />;
 }

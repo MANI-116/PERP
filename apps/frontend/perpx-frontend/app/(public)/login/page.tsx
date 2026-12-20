@@ -1,8 +1,5 @@
-import { Login } from "@/components/Login";
+import { SignInScreen } from '@/components/auth/SignInScreen';
 
-export default function LoginPage(){
-
-    return <div className="flex min-h-dvh flex-col items-center justify-center px-4">
-        <Login />
-    </div>
+export default function LoginPage() {
+  return <SignInScreen />;
 }
