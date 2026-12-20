@@ -435,7 +435,7 @@ describe("Market Order", () => {
     engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 5n, price: 100n }));
     const res = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 0n, type: "MARKET" }));
     expect(res.event).toBe("ORDER_FILLED_PARTIALLY" as any);
-    expect(res.payload.filled).toBe("5");
+    expect((res.payload as { filled: string }).filled).toBe("5");
   });
 });
 
