@@ -67,6 +67,18 @@ Units and test rules: [testing-strategy.md](testing-strategy.md).
 
 ---
 
+## Waking screen and test accounts
+
+- **Cold start is not measured.** `COLD_START_ESTIMATE_S = 60` in `apps/frontend/perpx-frontend/lib/waking/state.ts` drives
+  "It takes about a minute". To measure: suspend the Fly machine, open the landing page, and time the first request to the
+  first 200 from `/api/health/engine`, `/api/health/account` and `/ws/health` in `fly logs`. Then update the constant.
+- **Health PINGs go through the engine stream.** `GET /health/engine` adds a `PING` to `engine-stream` (at most one a second,
+  shared by every caller). PING changes no state and uses no event id, but it stays in the stream and is replayed on restart.
+  Trim the stream (`XTRIM`) if it grows.
+- **Test accounts are never cleaned up.** Each `POST /signin/demo` adds a user row (random username, hashed random password)
+  and an engine user. A periodic cleanup of old `demo-*` users is needed eventually.
+- **ADL is not built.** `Engine.handleBankRuptcy` has a TODO for auto-deleveraging; the landing page says so.
+
 ## Smaller items
 
 - **Type errors left as they were:** `apps/engine` has 19 distinct TypeScript errors, `apps/backend` 2 and `packages/engine` 1.
