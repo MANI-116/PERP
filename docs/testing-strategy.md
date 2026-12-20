@@ -2,6 +2,7 @@
 
 How PerpX is tested, and the rules every contributor (human or agent) follows.
 Engine-specific coverage notes live in [`apps/engine/tests/README.md`](../apps/engine/tests/README.md).
+Open bugs and pending decisions found while testing: [`known-issues.md`](known-issues.md).
 
 **Correctness of money comes first.** A green suite that encodes a wrong formula is worse than a red one.
 
