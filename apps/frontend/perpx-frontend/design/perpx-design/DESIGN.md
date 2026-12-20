@@ -13,6 +13,7 @@ This folder is the reference for the new PerpX UI. Rebuild it in the existing ap
 |---|---|
 | Main | Landing page |
 | SignIn | Log in, and one-click test account |
+| Waking | Shown while sleeping backend services start |
 | Markets | Market list with search |
 | Trade | Trading, with a Simple / Pro switch |
 | Portfolio | Account value, breakdown, past trades |
@@ -57,10 +58,65 @@ This is one route and one component with a `pro` flag. Switching must not naviga
 | Chart | Line | Candles from the same prices |
 | Price size | up to 76px | 44px |
 | Market stats | Hidden | Index, funding, open interest, volume |
-| Order book | Hidden | Shown; a click fills the limit price |
-| Order card | Amount, leverage, liquidation | Also limit price, position size, fee, available |
+| Order book | Hidden | Shown; a click selects Limit and fills the price |
+| Order card | Market or Limit, quantity, leverage, what you pay, liquidation | Also order value, fee, available |
 | Positions | Distance to liquidation and PnL | Also size, entry, margin, liquidation price |
-| Open orders | Price and Cancel | Also size and margin held |
+| Open orders | Limit price and Cancel | Also size and margin held |
+
+### Order types
+
+Both types are in Simple and Pro, for long and short. Market is the default.
+
+| | Market | Limit |
+|---|---|---|
+| Price field | Hidden | Opens, filled with a price just below the market for long, just above for short |
+| Help line | "Opens now, at about 98,413." | "Waits until Bitcoin falls to 98,000.0. Cancel any time." |
+| Button | "Long 0.05 BTC" | "Long 0.05 BTC at 98,000.0" |
+| Result | Added to Your positions | Added to Open orders, moves to positions when it fills |
+| Fee | Taker | Maker while it waits |
+
+- A long limit above the market, or a short limit below it, fills straight away as a taker. The help line says so. Follow the engine if it does something else.
+- The liquidation price uses the limit price for a waiting order.
+- An empty limit price turns the button off, with the text "Enter a limit price".
+- Keep the typed price when the user switches type or view.
+
+### Quantity
+
+The user enters how much to trade, not the margin.
+
+- The field takes BTC or USDC. Switching the unit converts the value and keeps the order the same.
+- Under the field, show the other unit: "Worth 4,920.63 USDC" or "About 0.05 BTC".
+- `order value = quantity * price`. `you pay (margin) = order value / leverage`. For a waiting limit order, the price is the limit price.
+- Moving the leverage slider changes what you pay, not the quantity.
+- If what you pay is more than the available balance, turn the button off with "Not enough USDC".
+- Send the quantity to the API in BTC. Use the engine's minimum quantity and step, and round down so an order never goes over budget.
+
+## Waking up screen
+
+Three candles stand for three backend services: Prices, Engine, Account. Each candle wakes when its own service answers. Never run it on a fixed timer. The times in the file (3, 6.5 and 11 seconds) are for the demo only. Match the candles to the real services if they differ.
+
+How to connect it:
+
+1. As soon as the landing page loads, send a request to each service's health endpoint, without waiting for the answer. They start waking while the visitor reads. The landing page must not need the backend to render.
+2. When the visitor opens the test account, check all services. If all answer within 800ms, go straight to Trade and never show this screen.
+3. Otherwise show it and check each service every 2 seconds. Give each request its own timeout, so one slow service does not block the others. Mark a service awake only when it can do real work, for example when Prices has received its first price.
+4. If one service needs another to start first, wake them in that order.
+5. When all are awake, show "Start trading". If the visitor does nothing, open Trade after 2 seconds.
+
+| State | When | What changes |
+|---|---|---|
+| Sleeping | Not answering yet | Grey, eyes closed, breathing, floating z |
+| Awake | Service answered | Turns green, opens its eyes, stretches and hops once |
+| Ready | All awake | Candles hop in turn, "Start trading" appears |
+| Slow | After 60 seconds | "Almost there", the wait goes on |
+| Not answering | After 120 seconds | "Try again", plus a link to the crash simulator |
+
+- Clicking a sleeping candle makes it open one eye for about a second.
+- The progress line may ease forward while waiting, but must not reach the end before all services are awake.
+- The message changes every 6 seconds. Check that each one is true for the real system.
+- The crash simulator on Risk must work without the backend, using sample positions, because this screen links to it.
+- Set the "about a minute" text from a real cold-start time.
+- With reduced motion, keep the colour and text changes and drop the movement.
 
 ## Motion
 
