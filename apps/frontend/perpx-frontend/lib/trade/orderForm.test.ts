@@ -5,11 +5,11 @@
 import { describe, expect, it } from 'bun:test';
 
 import { chooseSide, chooseType, chooseUnit, INITIAL_ORDER_FORM, pickBookPrice, typeLimitPrice } from './orderForm';
-import { quantityRules } from './quantity';
+import { quantityStep } from './quantity';
 
 const USD = 100_000_000n;
 const market = 98_000n * USD;
-const rules = quantityRules();
+const step = quantityStep();
 
 describe('chooseType', () => {
   it('should start as a market order', () => {
@@ -66,10 +66,10 @@ describe('pickBookPrice', () => {
 
 describe('chooseUnit', () => {
   it('should convert the typed quantity so the order stays the same (U7)', () => {
-    // 2 × 98,000 = 196,000.00 USDC.
-    const usdc = chooseUnit({ ...INITIAL_ORDER_FORM, qtyText: '2' }, 'USDC', market, rules);
+    // 0.05 × 98,000 = 4,900.00 USDC, and 4,900 / 98,000 = 0.05 back.
+    const usdc = chooseUnit({ ...INITIAL_ORDER_FORM, qtyText: '0.05' }, 'USDC', market, step);
     expect(usdc.unit).toBe('USDC');
-    expect(usdc.qtyText).toBe('196,000.00');
-    expect(chooseUnit(usdc, 'COIN', market, rules).qtyText).toBe('2');
+    expect(usdc.qtyText).toBe('4,900.00');
+    expect(chooseUnit(usdc, 'COIN', market, step).qtyText).toBe('0.05');
   });
 });

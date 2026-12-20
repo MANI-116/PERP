@@ -7,21 +7,24 @@ import { describe, expect, it } from 'bun:test';
 import { blockedReason, buttonLabel, helpLine, worthLine } from './orderCopy';
 
 const USD = 100_000_000n;
+const COIN = 100_000_000n;
 const btc = { name: 'Bitcoin', ticker: 'BTC' };
 
 describe('buttonLabel', () => {
   it('should name the side, quantity and coin for a market order', () => {
-    expect(buttonLabel({ side: 'LONG', type: 'MARKET', qty: 1n, limitPrice: null, market: btc })).toBe('Long 1 BTC');
+    expect(buttonLabel({ side: 'LONG', type: 'MARKET', qty: 5_000_000n, limitPrice: null, market: btc })).toBe(
+      'Long 0.05 BTC',
+    );
   });
 
   it('should add the whole-dollar limit price for a limit order', () => {
-    expect(buttonLabel({ side: 'SHORT', type: 'LIMIT', qty: 2n, limitPrice: 98_000n * USD, market: btc })).toBe(
+    expect(buttonLabel({ side: 'SHORT', type: 'LIMIT', qty: 2n * COIN, limitPrice: 98_000n * USD, market: btc })).toBe(
       'Short 2 BTC at 98,000',
     );
   });
 
   it('should group a large quantity', () => {
-    expect(buttonLabel({ side: 'LONG', type: 'MARKET', qty: 1_500n, limitPrice: null, market: btc })).toBe(
+    expect(buttonLabel({ side: 'LONG', type: 'MARKET', qty: 1_500n * COIN, limitPrice: null, market: btc })).toBe(
       'Long 1,500 BTC',
     );
   });
@@ -64,18 +67,25 @@ describe('helpLine', () => {
   });
 
   it('should wait for a price before describing a market order', () => {
-    expect(helpLine({ ...base, type: 'MARKET', limitPrice: null, livePrice: null })).toBe('Opens now, at the best price.');
+    expect(helpLine({ ...base, type: 'MARKET', limitPrice: null, livePrice: null })).toBe(
+      'Opens now, at the best price.',
+    );
   });
 });
 
 describe('worthLine', () => {
   it('should show the order value under a coin quantity', () => {
-    // 2 × 98,000 = 196,000.00.
-    expect(worthLine({ unit: 'COIN', qty: 2n, price: 98_000n * USD, market: btc })).toBe('Worth 196,000.00 USDC');
+    // 0.05 × 98,000 = 4,900.00.
+    expect(worthLine({ unit: 'COIN', qty: 5_000_000n, price: 98_000n * USD, market: btc })).toBe(
+      'Worth 4,900.00 USDC',
+    );
   });
 
-  it('should show the whole coins under a USDC value', () => {
-    expect(worthLine({ unit: 'USDC', qty: 1n, price: 98_000n * USD, market: btc })).toBe('About 1 BTC');
+  it('should show the coins under a USDC value', () => {
+    // 4,920.63 USDC at 98,000 buys 0.05021051 BTC (rounded down).
+    expect(worthLine({ unit: 'USDC', qty: 5_021_051n, price: 98_000n * USD, market: btc })).toBe(
+      'About 0.05021051 BTC',
+    );
   });
 
   it('should invite a quantity when nothing is entered', () => {
@@ -85,7 +95,7 @@ describe('worthLine', () => {
   });
 
   it('should not guess a value without a price', () => {
-    expect(worthLine({ unit: 'COIN', qty: 2n, price: null, market: btc })).toBe('Waiting for a price.');
+    expect(worthLine({ unit: 'COIN', qty: 2n * COIN, price: null, market: btc })).toBe('Waiting for a price.');
   });
 });
 
@@ -96,7 +106,7 @@ describe('blockedReason', () => {
     [{ kind: 'limit-not-whole' }, 'Use a whole-dollar limit price'],
     [{ kind: 'no-price' }, 'Waiting for a price'],
     [{ kind: 'leverage', max: 10n }, 'Leverage goes up to 10x here'],
-    [{ kind: 'below-minimum', min: 1n }, 'Trade at least 1 BTC'],
+    [{ kind: 'below-minimum', min: 1n }, 'Trade at least 0.00000001 BTC'],
     [{ kind: 'insufficient', available: 1n, needed: 2n }, 'Not enough USDC'],
   ] as const)('should describe %p', (problem, text) => {
     expect(blockedReason(problem, 'LONG', btc)).toBe(text);

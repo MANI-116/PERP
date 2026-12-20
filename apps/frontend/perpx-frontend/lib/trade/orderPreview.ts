@@ -1,21 +1,15 @@
 /**
  * Order card and position maths for the Trade screen.
  *
- * All money and prices are engine units (USD × 1e8, bigint); quantity is whole base units. The liquidation, margin
+ * All money and prices are engine units (USD × 1e8, bigint); quantity is base units (QTY_SCALE per coin). The liquidation, margin
  * and fee rules come from @repo/domain, which the engine also uses, so the preview always matches what the engine
  * will do. Rules and worked examples: docs/testing-strategy.md and orderPreview.test.ts.
  */
-import {
-  fee as feeFor,
-  initialMargin,
-  liquidationPrice as liquidationPriceFor,
-  maxLeverage as maxLeverageFor,
-  unrealizedPnl,
-  type Side,
-} from '@repo/domain';
+import { fee as feeFor, maxLeverage as maxLeverageFor, type Side } from '@repo/domain';
 
 import { isMarketable, isWholeDollar, marketLockPrice, type BookTop, type OrderType } from './limitOrder';
-import { orderValue, quantityRules } from './quantity';
+import { orderValue, quantityStep } from './quantity';
+import { liquidationFor, marginFor, pnlFor } from './units';
 
 export { parseUsd } from './parse';
 
@@ -95,7 +89,7 @@ function inputProblem(input: OrderInput, maxLeverage: bigint): OrderProblem | nu
     return { kind: 'no-price' };
   }
   if (input.leverage < 1n || input.leverage > maxLeverage) return { kind: 'leverage', max: maxLeverage };
-  const { min } = quantityRules();
+  const min = quantityStep();
   if (input.qty < min) return { kind: 'below-minimum', min };
   return null;
 }
@@ -139,8 +133,8 @@ export function previewOrder(input: OrderInput): OrderPreview {
   const marketable = isLimit && isMarketable(input.side, price, input.book, input.livePrice);
   const feeKind = isLimit && !marketable ? 'maker' : 'taker';
   const notional = orderValue(qty, price);
-  const margin = initialMargin({ entry: price, qty, leverage: input.leverage });
-  const liquidationPrice = liquidationPriceFor({
+  const margin = marginFor(price, qty, input.leverage);
+  const liquidationPrice = liquidationFor({
     side: input.side,
     entry: price,
     qty,
@@ -191,7 +185,7 @@ export function viewPosition(position: PositionPayload, mark: bigint): PositionV
     qty,
     entry,
     liquidationPrice,
-    pnl: unrealizedPnl({ side: position.side, entry, mark, qty }),
+    pnl: pnlFor({ side: position.side, entry, mark, qty }),
     distancePct: distanceToLiquidationPct(position.side, mark, liquidationPrice),
   };
 }

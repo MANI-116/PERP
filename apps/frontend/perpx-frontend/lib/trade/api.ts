@@ -4,6 +4,8 @@
 import { API_BASE } from '@/lib/config';
 import type { Side } from '@repo/domain';
 
+import { quantityToApi } from './quantity';
+
 export type OpenPosition = {
   id: string;
   marketId: string;
@@ -31,6 +33,7 @@ export type NewOrder = {
   side: Side;
   type: 'LIMIT' | 'MARKET';
   leverage: bigint;
+  /** Base units (QTY_SCALE per coin); sent as the exact coin decimal. */
   qty: bigint;
   /** Limit price in whole USD (the API rejects decimals); 0 for a market order. */
   priceUsd: bigint;
@@ -59,22 +62,34 @@ export async function fetchOpenPositions(marketId: string): Promise<OpenPosition
   return data.data?.positions ?? [];
 }
 
+const LIVE_STATES = new Set(['OPEN', 'PARTIALLY_FILLED', 'FILLED']);
+
+/** A limit order with quantity still waiting on the book. Market orders are immediate-or-cancel and never wait. */
+export function isWaitingOrder(order: OpenOrder): boolean {
+  return order.type === 'LIMIT' && LIVE_STATES.has(order.state) && BigInt(order.filled) < BigInt(order.qty);
+}
+
 export async function fetchOpenOrders(marketId: string): Promise<OpenOrder[]> {
   const data = await request<{ orders?: OpenOrder[] }>(`/orders/open/${marketId}?skip=0&take=50`);
-  return (data.orders ?? []).filter((order) => order.state === 'OPEN' || order.state === 'FILLED');
+  return (data.orders ?? []).filter(isWaitingOrder);
+}
+
+/** The POST /order payload: qty as an exact coin decimal ("0.05"), price in whole USD, "0" for a market order. */
+export function orderBody(order: NewOrder) {
+  return {
+    type: order.type,
+    marketId: order.marketId,
+    side: order.side,
+    leverage: order.leverage.toString(),
+    qty: quantityToApi(order.qty),
+    price: order.type === 'MARKET' ? '0' : order.priceUsd.toString(),
+  };
 }
 
 export async function placeOrder(order: NewOrder): Promise<void> {
   const result = await request<{ success?: boolean; error?: string; event?: string }>('/order', {
     method: 'POST',
-    body: JSON.stringify({
-      type: order.type,
-      marketId: order.marketId,
-      side: order.side,
-      leverage: order.leverage.toString(),
-      qty: order.qty.toString(),
-      price: order.type === 'MARKET' ? '0' : order.priceUsd.toString(),
-    }),
+    body: JSON.stringify(orderBody(order)),
   });
   if (result?.success === false || result?.event === 'ORDER_REJECTED') {
     throw new TradeRequestError(result.error ?? 'The order was rejected');

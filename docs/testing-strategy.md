@@ -124,8 +124,8 @@ side sign `s` (+1 long, −1 short).
   book at the limit price and pays the maker rate when it fills later. A limit that does not cross only rests.
   Equal to the best price counts as crossing (`getBestAsks`: `askPrice <= price`).
 - **O7 Lock before matching.** The engine locks `floor(value / leverage) + floor(value × takerRate / scale)` and accepts
-  the order only when available is **strictly more** than that. `value = qty × limit price` for a limit order, and
-  `qty × (best ask + 5%)` for a long market order or `qty × (best bid − 5%)` for a short one. The order card turns its
+  the order only when available is **strictly more** than that. `value = qty × limit price / QTY_SCALE` for a limit
+  order, and the same at `best ask + 5%` for a long market order or `best bid − 5%` for a short one. The order card turns its
   button off with "Not enough USDC" on exactly the same condition.
 - **O8 Limit prices.** The API takes whole USD only. The order card's default limit sits 0.1% (whole dollars, at least 1)
   below the market for a long and above it for a short. The liquidation preview of a limit order uses the limit price.
@@ -146,17 +146,18 @@ side sign `s` (+1 long, −1 short).
 
 ### U: UI logic (frontend)
 
-- **U1 Value to quantity.** The trader enters a quantity, in the coin or as a USDC order value.
-  From USDC, `qty = floor(value / price)` at the market's quantity step (`quantityRules()`, one whole coin today,
-  known issue 2), so `qty × price` never exceeds the value typed. What you pay is `qty × price / leverage`, rounded up,
-  and moving leverage changes what you pay, never the quantity.
+- **U1 Value to quantity.** The trader enters a quantity, in the coin or as a USDC order value. A quantity is base
+  units, `QTY_SCALE` (1e8) per coin, and the API takes it as an exact coin decimal ("0.05").
+  From USDC, `qty = floor(value × QTY_SCALE / price)` at the market's step (`quantityStep()`, one base unit today),
+  so the order value never exceeds the value typed. `order value = floor(price × qty / QTY_SCALE)`, what you pay is
+  `ceil(order value / leverage)`, and moving leverage changes what you pay, never the quantity.
 - **U2** PnL text always carries a `+` or `−` sign, never only a colour.
 - **U3** Amber (`liquidation` token) is used only for liquidation prices and positions near them.
 - **U4** Switching Simple and Pro keeps every typed value and never remounts the order card.
 - **U5** Throttled live values update at most every 250 ms, and the last value always wins (nothing dropped at the end).
 - **U6** With `prefers-reduced-motion: reduce`, rolling numbers and chart draw-in are static.
-- **U7 Unit switch keeps the order.** Switching the quantity between the coin and USDC converts the text so it reads
-  back as the same quantity. The USDC value is rounded **up** to the cent for that reason.
+- **U7 Unit switch keeps the order.** USDC → coin writes the exact quantity the value buys, so the order is unchanged.
+  Coin → USDC writes the value rounded **down** to the cent, so the order can shrink by under a cent's worth, never grow.
 
 ---
 
@@ -224,3 +225,4 @@ After step 0 was merged (`e83ec34`): `packages/domain` 67, `apps/engine` 256, `a
 |---|---|---|---|
 | 2026-12-20 | `integration.test.ts` › `GET_CLOSED_POSITIONS` › "returns empty for user with no closed positions" (**removed**) | Not wrong, but obsolete: the feature was removed. The engine deletes positions when they close, so `getClosedPositions` could only ever return open positions (it ignored its `'CLOSED'` argument). The product owner decided there is no closed-position history (only open/closed orders), so the route, handler, engine event, `UserManager.getClosedPositions` and this test were removed together. No assertion was weakened to make code pass. | orchestrator, 2026-12-21: approved |
 | 2026-12-21 | `orderPreview.test.ts` › `previewOrder` (**replaced**, 10 tests) | Not wrong, but the input changed: the order card now takes a quantity, not the margin put in (DESIGN.md, Quantity). Each margin-based case was replaced by the same case stated in quantity: the U1 sizing case (500 USDC at 10x and 300 → 16 coins) became `quantityForValue` tests in `quantity.test.ts` plus a 16 × 300 preview; the liquidation (L1, L2, L4), fee (F1, F2), leverage cap (M2), empty and no-price cases keep their numbers with `qty: 50`; "smallest amount that buys one unit" became "below the minimum quantity"; "amount above available" became the engine's lock check (O7), with the boundary at exactly available. No expected value was loosened. | pending review |
+| 2026-12-21 | `orderPreview.test.ts` › `viewPosition` (input **restated**) and the `previewOrder` replacements above | Not wrong: the quantity contract changed from whole coins to base units (`QTY_SCALE` = 1e8 per coin). Position and order quantities are now written as `50n × COIN` instead of `50`; every expected USD value is unchanged, because 50 coins are still 50 coins. | pending review |

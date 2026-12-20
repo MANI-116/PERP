@@ -1,13 +1,15 @@
 /**
  * Order card and position maths (docs/testing-strategy.md, invariants L1–L5, M1–M2, P1, F1–F2, R, O6–O8).
  * Every expected value is worked out by hand in the comment beside it; nothing here calls the code to get an
- * expected value. Engine units: prices and money are USD × 1e8, quantity is whole base units, mmr is per-mille.
+ * expected value. Engine units: prices and money are USD × 1e8, quantity is base units (1e8 per coin), mmr is per-mille.
  */
 import { describe, expect, it } from 'bun:test';
 
 import { distanceToLiquidationPct, parseUsd, previewOrder, viewPosition, type OrderInput } from './orderPreview';
 
 const USD = 100_000_000n;
+/** One coin in base units (QTY_SCALE). */
+const COIN = 100_000_000n;
 
 /** A market like the seeded ones: mmr 50‰ = 5% (so max leverage 10x), taker 10 and maker 5 over a 1e6 fee scale. */
 const market = { mmr: 50n, takerRate: 10n, makerRate: 5n, feeScale: 1_000_000n };
@@ -31,14 +33,14 @@ describe('parseUsd', () => {
 });
 
 describe('previewOrder', () => {
-  // The order card sends a quantity (whole coins), not a margin amount. Defaults: a long market order for 50 coins
+  // The order card sends a quantity (base units, 1e8 per coin), not a margin amount. Defaults: a long market order for 50 coins
   // at 10x, last trade 100, best bid 99 and best ask 100, with plenty available.
   const book = { bestBid: 99n * USD, bestAsk: 100n * USD };
   const order = (overrides: Partial<OrderInput> = {}): OrderInput => ({
     ...market,
     side: 'LONG',
     type: 'MARKET',
-    qty: 50n,
+    qty: 50n * COIN,
     leverage: 10n,
     livePrice: 100n * USD,
     limitPrice: null,
@@ -49,16 +51,25 @@ describe('previewOrder', () => {
 
   it('should price a market order at the live price: order value = qty × price, you pay = value / leverage (M1)', () => {
     // 16 × 300 = 4,800 order value; 4,800 / 10 = 480 to pay.
-    const p = previewOrder(order({ qty: 16n, livePrice: 300n * USD, book: { bestBid: 299n * USD, bestAsk: 300n * USD } }));
-    expect(p.qty).toBe(16n);
+    const p = previewOrder(order({ qty: 16n * COIN, livePrice: 300n * USD, book: { bestBid: 299n * USD, bestAsk: 300n * USD } }));
+    expect(p.qty).toBe(16n * COIN);
     expect(p.notional).toBe(4_800n * USD);
     expect(p.margin).toBe(480n * USD);
     expect(p.problem).toBeNull();
   });
 
+  it('should value 0.05 BTC at 98,000 and 10x: order value 4,900, you pay 490', () => {
+    // 0.05 × 98,000 = 4,900; 4,900 / 10 = 490.
+    const p = previewOrder(
+      order({ qty: 5_000_000n, livePrice: 98_000n * USD, book: { bestBid: 97_990n * USD, bestAsk: 98_000n * USD } }),
+    );
+    expect(p.notional).toBe(4_900n * USD);
+    expect(p.margin).toBe(490n * USD);
+  });
+
   it('should round what you pay up (M1, R)', () => {
     // 1 × 100.00000001 / 3 = 33.33333333667 → 3,333,333,333.67 units → up to 3,333,333,334.
-    const p = previewOrder(order({ qty: 1n, leverage: 3n, livePrice: 10_000_000_001n }));
+    const p = previewOrder(order({ qty: COIN, leverage: 3n, livePrice: 10_000_000_001n }));
     expect(p.margin).toBe(3_333_333_334n);
   });
 
@@ -83,8 +94,8 @@ describe('previewOrder', () => {
     // 10x: pay 500; Lp 94.73684211. Closer to the 100 entry at 10x.
     const at5 = previewOrder(order({ leverage: 5n }));
     const at10 = previewOrder(order({ leverage: 10n }));
-    expect(at5.qty).toBe(50n);
-    expect(at10.qty).toBe(50n);
+    expect(at5.qty).toBe(50n * COIN);
+    expect(at10.qty).toBe(50n * COIN);
     expect(at5.margin).toBe(1_000n * USD);
     expect(at10.margin).toBe(500n * USD);
     expect(at5.liquidationPrice).toBe(8_421_052_632n);
@@ -134,13 +145,16 @@ describe('previewOrder', () => {
     expect(p.fee).toBe(4_950_000n);
   });
 
-  it('should accept exactly the minimum quantity', () => {
+  it('should accept exactly the minimum quantity, one base unit', () => {
+    // 0.00000001 × 100 = 0.000001 USD = 100 units; pay ceil(100 / 10) = 10 units.
     const p = previewOrder(order({ qty: 1n }));
+    expect(p.notional).toBe(100n);
+    expect(p.margin).toBe(10n);
     expect(p.problem).toBeNull();
   });
 
   it('should report the minimum when the quantity rounds down to nothing', () => {
-    // "0.5" coins floors to 0 at the 1-coin step; the minimum is 1 coin.
+    // Nothing left after rounding down to the step; the minimum is one base unit.
     const p = previewOrder(order({ qty: 0n }));
     expect(p.problem).toEqual({ kind: 'below-minimum', min: 1n });
     expect(p.liquidationPrice).toBeNull();
@@ -212,7 +226,7 @@ describe('previewOrder', () => {
 });
 
 describe('viewPosition', () => {
-  const long = { side: 'LONG' as const, qty: '50', avgPrice: String(100n * USD), liquidationPrice: '9473684211' };
+  const long = { side: 'LONG' as const, qty: String(50n * COIN), avgPrice: String(100n * USD), liquidationPrice: '9473684211' };
 
   it("should show a loss with its sign when a long's mark is below entry (P1)", () => {
     // PnL = (90 − 100) × 50 = −500 USD.

@@ -7,7 +7,7 @@ import { PRICE_SCALE, type Side } from '@repo/domain';
 
 import { formatUnits } from '@/lib/format';
 import { defaultLimitPrice, type OrderType } from './limitOrder';
-import { convertQuantityText, type QuantityRules, type QuantityUnit } from './quantity';
+import { convertQuantityText, type QuantityUnit } from './quantity';
 
 export type OrderFormState = {
   side: Side;
@@ -23,7 +23,7 @@ export type OrderFormState = {
 export const INITIAL_ORDER_FORM: OrderFormState = {
   side: 'LONG',
   type: 'MARKET',
-  qtyText: '1',
+  qtyText: '',
   unit: 'COIN',
   limitText: '',
   limitTyped: false,
@@ -68,8 +68,8 @@ export function chooseUnit(
   state: OrderFormState,
   unit: QuantityUnit,
   price: bigint | null,
-  rules: QuantityRules,
+  step: bigint,
 ): OrderFormState {
   if (unit === state.unit) return state;
-  return { ...state, unit, qtyText: convertQuantityText({ text: state.qtyText, from: state.unit, to: unit, price, rules }) };
+  return { ...state, unit, qtyText: convertQuantityText({ text: state.qtyText, from: state.unit, to: unit, price, step }) };
 }
