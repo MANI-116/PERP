@@ -369,7 +369,7 @@ async function acknowledgeRecoveredPel() {
       break;
     }
 
-    const response = await receiver.xPending(
+    const response = await receiver.xPendingRange(
       ENGINE_STREAM,
       ENGINE_GROUP,
       "-",

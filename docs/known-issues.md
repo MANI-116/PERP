@@ -111,3 +111,13 @@ Units and test rules: [testing-strategy.md](testing-strategy.md).
 | Logout could not clear the httpOnly session cookie | `6f14e58` |
 | 2. The smallest order was one whole coin. Quantity is now base units (`QTY_SCALE` = 1e8); the API takes a decimal coin string (≤ 8 decimals); the minimum is `minQty(market)` = 1 base unit. Needs migration `20261220000000_qty_base_units` run once; v1 engine snapshots convert on load | `cdbc6e0`…`d174252` (branch of this change) |
 | Money leaks found by the new C1 property: closing fees were cut from margin that was then paid back in full; a failed fee cut was added to the exchange twice; the flip path cut the wrong fee; fee cuts did not move a position in the liquidation index | `98c15c6` |
+
+## Found while building the remaining screens (2026-12-20)
+
+- **A short market order that opens a position throws "locked balance logic got skewed".** The engine locks margin at best bid − 5% (`market.ts`, `engine.ts` lock logic) but the fill debits at the bid, which costs more. The UI doesn't block it. Reported by the Trade agent, reproduced with a temporary engine test; not fixed.
+- **`GET /orders/open/:marketId` only returns `OPEN` and `FILLED`** (`apps/backend/src/handlers/queries.ts`). A partly filled resting limit order in state `PARTIALLY_FILLED` may be missing from Open orders.
+- **`GET /equity/available`'s `equity` leaves out margin held in open positions.** Portfolio computes account value itself (available + locked + Σ(margin + unrealised PnL)).
+- **Cancelled and rejected orders look the same in the database** (both `CLOSED`), so Past orders can't call either "Cancelled".
+- **Test accounts from the one-click flow are never cleaned up**, and `PING` entries stay in the engine stream.
+- **Run the quantity migration before using old local data:** `packages/db/prisma/migrations/20261220000000_qty_base_units`. It multiplies order, fill and candle quantities by 1e8. Not run on any database yet.
+- **Fixed:** the engine crashed on restart when stream entries were still pending (`acknowledgeRecoveredPel` called `xPending` with a range; this client needs `xPendingRange`).
