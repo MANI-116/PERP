@@ -1,5 +1,5 @@
 import type { EngineResponse } from '@repo/types';
-import { MarketManager, UserManager, Engine } from '@repo/engine-package';
+import { MarketManager, UserManager, Engine, rejectOrderResponse } from '@repo/engine-package';
 import { LiquidationEngine } from './liquidationEngine';
 import { createUser } from './events/createUser';
 import { createMarket } from './events/createMarket';
@@ -31,7 +31,23 @@ export function engineManager(request: any): EngineResponse | null{
   switch (request.type) {
     case 'CREATE_ORDER': {
       console.log('create order is invoked');
-      return engine.placeOrder(parseCreateOrderPayload(request.payload));
+      let order;
+      try {
+        order = parseCreateOrderPayload(request.payload);
+      } catch (error) {
+        // A malformed qty must not throw out of the engine loop (it would poison replay).
+        const p = request.payload ?? {};
+        return {
+          ...rejectOrderResponse(error instanceof Error ? error.message : 'invalid order', {
+            ...p,
+            qty: 0n,
+            price: 0n,
+            leverage: 0n,
+          }),
+          eventId: engine.getNextEventId().toString(),
+        };
+      }
+      return engine.placeOrder(order);
     }
     case 'CREATE_USER': {
       const { userId } = request.payload;

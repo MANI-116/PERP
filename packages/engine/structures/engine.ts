@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { isSolventAtOpen, maxLeverage, MIN_LEVERAGE } from '@repo/domain';
+import {
+  initialMargin as marginFor,
+  isSolventAtOpen,
+  maxLeverage,
+  minQty,
+  MIN_LEVERAGE,
+  notional,
+  QTY_SCALE,
+  realizedPnl,
+} from '@repo/domain';
 import crypto from 'crypto';
 import { UserManager } from './userManager';
 import { MarketManager } from './marketManager';
@@ -7,8 +16,13 @@ import type { CreateOrderRequest, EngineResponse, MatchOrder } from '@repo/types
 import type { Market } from './market';
 import { Order } from './order';
 import { rejectOrderResponse, acceptOrderResponse } from '../lib/placeOrderResponses';
+import { migrateCoreDataV1toV2 } from './snapshotMigration';
 
-const SNAPSHOT_VERSION = 1;
+/**
+ * v2: quantities are base units (coins × QTY_SCALE) and positions carry a cost basis.
+ * v1 snapshots (whole coins) are converted on load by migrateCoreDataV1toV2.
+ */
+const SNAPSHOT_VERSION = 2;
 
 const engineSnapshotschema = z.object({
   schemaVersion: z.number(),
@@ -21,6 +35,7 @@ export class Engine {
   private marketManager: MarketManager;
   private static engine: Engine | null;
   private exchangeMarketBalance = 100000000n;
+  private feesCollected = 0n;
 
   private currentEventId = 0n;
   liquidationCounters = new Map<string, bigint>();
@@ -122,7 +137,9 @@ export class Engine {
       exchangeMarketBalance: string;
     };
     try {
-      parsed = JSON.parse(snapshot.coreData);
+      // The checksum covers the coreData as written; convert older schemas only after it is verified.
+      const coreData = snapshot.schemaVersion < 2 ? migrateCoreDataV1toV2(snapshot.coreData) : snapshot.coreData;
+      parsed = JSON.parse(coreData);
     } catch {
       console.log('snapshot: failed to parse coreData');
       return null;
@@ -151,174 +168,119 @@ export class Engine {
     }
   }
 
+  /** The exchange's own balance (fees in, bankruptcy shortfalls out), USD × 1e8. */
+  getExchangeBalance(): bigint {
+    return this.exchangeMarketBalance;
+  }
+
+  /** Fees actually collected since start (or since the snapshot was taken), USD × 1e8. */
+  getFeesCollected(): bigint {
+    return this.feesCollected;
+  }
+
+  /** Move a fee from a position's margin to the exchange. Collects nothing if the margin cannot pay it. */
+  private chargeFee(market: Market, positionId: string, tax: bigint): bigint {
+    if (tax <= 0n) return 0n;
+    const res = market.cutInitialMargin(positionId, tax);
+    if (!res.success) {
+      console.log('fee not collected, margin too small:', res.error);
+      return 0n;
+    }
+    this.exchangeMarketBalance += tax;
+    this.feesCollected += tax;
+    return tax;
+  }
+
+  /** Pay a closing settlement to the user; a negative one is a shortfall the exchange absorbs. */
+  private settle(userId: string, positionId: string, amount: bigint) {
+    if (amount > 0n) this.userManager.rampUser(userId, amount);
+    else if (amount < 0n) this.handleBankRuptcy(positionId, amount);
+  }
+
+  /**
+   * Debit an opening fill's margin from the order's lock. An order that reserved close quantity
+   * locked nothing for opening; if its fill still opens (the position shrank under it), fund the
+   * margin from the user's available balance instead of failing the match.
+   */
+  private debitOpeningMargin(userId: string, orderId: string, margin: bigint) {
+    if (margin <= 0n) return;
+    if (this.userManager.debitLockAmount(userId, orderId, margin).success) return;
+    const top = this.userManager.lockAmount(userId, margin, `${orderId}:open`);
+    if (top.success && this.userManager.debitLockAmount(userId, `${orderId}:open`, margin).success) {
+      this.userManager.releaseLockAmount(userId, `${orderId}:open`);
+      return;
+    }
+    throw new Error('locked balance logic got skewed');
+  }
+
+  /** Open a new position of `qty` base units whose fills cost `basis` in total. Returns the margin debited. */
+  private openPosition(order: MatchOrder, market: Market, qty: bigint, basis: bigint, fillType: 'maker' | 'taker') {
+    const margin = marginFor({ entry: order.price, qty, leverage: order.leverage });
+    this.debitOpeningMargin(order.userId, order.orderId, margin);
+    const { positionId } = market.createPosition(order.userId, qty, order.price, order.side, margin, basis);
+    this.userManager.addPosition(order.userId, market.marketId, positionId);
+    order.tax += this.chargeFee(market, positionId, market.calculatetax(basis, fillType));
+    return margin;
+  }
+
+  /**
+   * Settle one fill of `order.qtyTransfered` base units at `order.price` for one side.
+   *
+   * Money moves (C1, exact):
+   *  - the fill's notional N = ceil(price × qty / QTY_SCALE) is the same number for both sides;
+   *  - opening: margin ceil(N_open / leverage) moves from the order's lock into the position, and the
+   *    fee on N_open moves from the position's margin to the exchange;
+   *  - closing q′: the position releases floor(IM·q′/q) of margin and its cost basis B′ (closeBasis);
+   *    the user receives margin + s·(N_close − B′) − fee; a negative result is a shortfall the exchange absorbs;
+   *  - a flip closes the whole position with N_close = N(price, held) and opens the rest with N − N_close.
+   */
   matchOrderExecution(order: MatchOrder, market: Market, fillType: 'maker' | 'taker'): bigint {
     let debitedAmount = 0n;
-    console.log("exchange balance before execution:",this.exchangeMarketBalance);
     const response = this.userManager.getPosition(order.userId, market.marketId);
     if (!response.success && response.error === 'user not found') {
       throw new Error('user not found');
     }
+    const qty = order.qtyTransfered;
+    const fillNotional = notional(order.price, qty);
+    order.tax = 0n;
 
-
-  
-
-    //no existing position
     if (!response.success) {
-      console.log('new position creation');
-
-      const initialMargin = (order.price * order.qtyTransfered) / order.leverage;
-
-      const debitRes = this.userManager.debitLockAmount(order.userId,order.orderId, initialMargin);
-      if (!debitRes.success) {
-        throw new Error('locked balance logic got skewed');
-      }
-
-      const { positionId } = market.createPosition(
-        order.userId,
-        order.qtyTransfered,
-        order.price,
-        order.side,
-        initialMargin
-      );
-
-      this.userManager.addPosition(order.userId, market.marketId, positionId);
-
-      const tax = market.calculatetax(order.qtyTransfered * order.price, fillType);
-      order.tax = tax;
-
-      //[taking tax from poition for every fill]
-      const taxcutResponse = market.cutInitialMargin(positionId, tax);
-      if (!taxcutResponse.success) {
-        //either position not found or initial margin is enough:
-        console.log(taxcutResponse.error);
-        this.handleBankRuptcy(positionId, tax);
-      }
-      this.exchangeMarketBalance += tax;
-      debitedAmount = initialMargin;
+      debitedAmount = this.openPosition(order, market, qty, fillNotional, fillType);
     } else {
-      //position found need to update the existing position
-      console.log(' update position -');
+      const positionId = response.positionId;
+      const getData = market.getData(positionId, { keys: ['side', 'qty'] });
+      if (!getData.success || !getData.data) throw new Error('market position data fetch failed');
+      const { side: heldSide, qty: heldQty } = getData.data;
 
-      let makerPositionId = response.positionId!;
-
-
-      //update postion
-      const getData = market.getData(makerPositionId, {
-        keys: ['avgPrice', 'side', 'initialMargin', 'qty', 'id'],
-      });
-      if (!getData.success) throw new Error('market position data fetch failed');
-      if (!getData.data) throw new Error('market position data missing');
-      const { initialMargin: makerMargin, side: makerSide, qty: makerQty, avgPrice: makerPrice } = getData.data;
-
-
-             //cut the tax in the margin itself before the postion closes
-             const taxCutQty = order.qtyTransfered > makerQty ? makerQty : order.qtyTransfered;
-            const tax = market.calculatetax(taxCutQty * order.price, fillType);
-            order.tax = tax;
-            const taxcutResponse = market.cutInitialMargin(makerPositionId, tax);
-            if (!taxcutResponse.success) {
-              this.handleBankRuptcy(makerPositionId, tax);
-            }
-
-            this.exchangeMarketBalance += tax;
-
-      market.updatePositions(
-        order.orderId,
-        order.reservedClosedQty,
-        response.positionId!,
-        order.side,
-        order.userId,
-        order.price,
-        order.leverage,
-        order.qtyTransfered
-      );
-
-      // Cleanup closed positions
-      if (!market.positionsRef.has(response.positionId!)) {
-        this.userManager.removePosition(order.userId, market.marketId);
-      }
-
-      const notionalAmount = order.qtyTransfered * order.price;
-
-      //same side update
-      if (order.side === makerSide) {
-        console.log('same side update-');
-        const extraMargin = notionalAmount / order.leverage;
-        const debitRes = this.userManager.debitLockAmount(order.userId,order.orderId, extraMargin);
-
-        if (!debitRes.success) {
-          throw new Error('locked balance logic got skewed');
-        }
-        debitedAmount = extraMargin;
+      if (order.side === heldSide) {
+        const margin = marginFor({ entry: order.price, qty, leverage: order.leverage });
+        this.debitOpeningMargin(order.userId, order.orderId, margin);
+        market.increasePosition(positionId, qty, fillNotional, margin);
+        order.tax += this.chargeFee(market, positionId, market.calculatetax(fillNotional, fillType));
+        debitedAmount = margin;
       } else {
-        //opposite side update
-        console.log('opposite side update with no reversal');
+        const closeQty = qty < heldQty ? qty : heldQty;
+        const closeNotional = closeQty === qty ? fillNotional : notional(order.price, closeQty);
+        const { releasedMargin, releasedBasis, closed } = market.reducePosition(positionId, order.orderId, closeQty);
+        const pnl = realizedPnl({ side: heldSide, basis: releasedBasis, exitNotional: closeNotional });
+        const closeTax = market.calculatetax(closeNotional, fillType);
+        this.exchangeMarketBalance += closeTax;
+        this.feesCollected += closeTax;
+        order.tax += closeTax;
+        this.settle(order.userId, positionId, releasedMargin + pnl - closeTax);
+        if (closed) this.userManager.removePosition(order.userId, market.marketId);
 
-        if (makerQty >= order.qtyTransfered) {
-          //no reversal
-          const direction = makerSide === 'SHORT' ? -1n : 1n;
-          const realizedPnL = (order.price - makerPrice) * order.qtyTransfered * direction;
-          const releasedMargin = (makerMargin * order.qtyTransfered) / makerQty;
-          const settlementAmount = releasedMargin + realizedPnL;
-          if (settlementAmount < 0) {
-            this.handleBankRuptcy(makerPositionId, settlementAmount);
-          } else if (settlementAmount > 0n) {
-            this.userManager.rampUser(order.userId, settlementAmount);
-          }
-        } else {
-          //reversal
-
-          const direction = makerSide === 'SHORT' ? -1n : 1n;
-          const realizedPnL = (order.price - makerPrice) * makerQty * direction;
-          const releasedMargin = makerMargin;
-          const settlementAmount = releasedMargin + realizedPnL;
-          if (settlementAmount < 0) {
-            this.handleBankRuptcy(makerPositionId, settlementAmount);
-          } else if (settlementAmount > 0n) {
-            this.userManager.rampUser(order.userId, settlementAmount);
-          }
-          const openingQty = order.qtyTransfered - makerQty;
-          const initialMargin = (openingQty * order.price) / order.leverage;
-          const debitRes = this.userManager.debitLockAmount(order.userId,order.orderId, initialMargin);
-          if (!debitRes.success) {
-            throw new Error('locked balance logic got skewed');
-          }
-          debitedAmount = initialMargin;
-          const { positionId } = market.createPosition(
-            order.userId,
-            openingQty,
-            order.price,
-            order.side,
-            initialMargin
-          );
-          this.userManager.addPosition(order.userId, market.marketId, positionId);
-
-
-          //cut the tax for the remaining qty or opening qty
-          //take the tax only for the qty inside the position tax logic
-            const taxAfter = market.calculatetax(openingQty * order.price, fillType);
-            order.tax = tax;
-            const taxAftercutResponse = market.cutInitialMargin(positionId, tax);
-            if (!taxAftercutResponse.success) {
-              this.handleBankRuptcy(makerPositionId, tax);
-            }
-
-            this.exchangeMarketBalance += taxAfter;
-
+        if (qty > closeQty) {
+          debitedAmount = this.openPosition(order, market, qty - closeQty, fillNotional - closeNotional, fillType);
         }
       }
-
-   
     }
 
-          //release the leftover locked amount of the orders that are filled
-      if(order.state === "FILLED" && fillType === "maker"){
-        this.userManager.releaseLockAmount(order.userId,order.orderId);
-      }
+    //release the leftover locked amount of the orders that are filled
+    if (order.state === 'FILLED' && fillType === 'maker') {
+      this.userManager.releaseLockAmount(order.userId, order.orderId);
+    }
 
-    console.log("exchagne balance after execution-",this.exchangeMarketBalance);
-
-  
     return debitedAmount;
   }
 
@@ -372,20 +334,13 @@ export class Engine {
       //same side position -- expanding order
       if (payload.side === side) {
         console.log('locking margin for expanding order');
-        let positionSize = 0n;
         if (payload.type === 'MARKET') {
           const estimateResult = side === 'SHORT' ? market.getBuyEstimate(5n, 100n) : market.getSellEstimate(5n, 100n);
           if (!estimateResult.success) return { success: false, error: estimateResult.error! };
           const estimatedPrice = estimateResult.estimate!;
           protectionPrice = estimatedPrice;
-          positionSize = payload.qty * estimatedPrice;
-        } else {
-          positionSize = payload.qty * payload.price;
         }
-        //lock safe amount instead of charging less and losing money for the exchange
-        const tax = market.calculatetax(positionSize, 'taker');
-
-        const initialMargin = positionSize / payload.leverage + tax;
+        const initialMargin = openingLock(market, payload.qty, protectionPrice ?? payload.price, payload.leverage);
         const lockResponse = this.userManager.lockAmount(payload.userId, initialMargin,payload.orderId);
 
         if (!lockResponse.success) {
@@ -465,22 +420,14 @@ export class Engine {
     } else {
       //no existing position lock for every qty
 
-      let positionSize = 0n;
       if (payload.type === 'MARKET') {
         const estimateResult =
           payload.side === 'SHORT' ? market.getBuyEstimate(5n, 100n) : market.getSellEstimate(5n, 100n);
         if (!estimateResult.success) return { success: false, error: estimateResult.error! };
         const estimatedPrice = estimateResult.estimate!;
         protectionPrice = estimatedPrice;
-        positionSize = payload.qty * estimatedPrice;
-      } else {
-        positionSize = payload.qty * payload.price;
       }
-      //lock safe amount instead of charging less and losing money for the exchange
-      
-      const tax = market.calculatetax(positionSize, 'taker');
-
-      const initialMargin = positionSize / payload.leverage + tax;
+      const initialMargin = openingLock(market, payload.qty, protectionPrice ?? payload.price, payload.leverage);
 
       const lockResponse = this.userManager.lockAmount(payload.userId, initialMargin,payload.orderId);
 
@@ -536,13 +483,13 @@ export class Engine {
 
     console.log('updating resting order to positions is completed and starting the limit order updation');
     let totalTakerDebited = 0n;
+    let takerTax = 0n;
     matchedOrders.forEach((matchOrder: MatchOrder,index:number) => {
       let state:'PARTIALLY_FILLED'|'FILLED' = "PARTIALLY_FILLED";
       if(index === matchedOrders.length -1) {
         state = response.event === "ORDER_FILLED" ? "FILLED" : "PARTIALLY_FILLED"};
 
-      totalTakerDebited += this.matchOrderExecution(
-        {
+      const takerFill: MatchOrder = {
           orderId: order.orderId,
           price: matchOrder.price,
           userId: order.userId,
@@ -553,10 +500,9 @@ export class Engine {
           tax: 0n,
           state:state,
           reservedClosedQty:order.reservedClosedQty
-        },
-        market,
-        'taker'
-      );
+      };
+      totalTakerDebited += this.matchOrderExecution(takerFill, market, 'taker');
+      takerTax += takerFill.tax;
     });
     console.log('updating the limit order itself is done');
 
@@ -584,7 +530,7 @@ export class Engine {
         payload: { ...response.payload, matchedOrders },
       } as any,
       order,
-      market
+      takerTax
     );
   }
 
@@ -622,14 +568,14 @@ export class Engine {
     });
 
     let totalTakerDebited = 0n;
+    let takerTax = 0n;
     matchedOrders.forEach((matchOrder: MatchOrder,index:number) => {
 
         let state:'PARTIALLY_FILLED'|'FILLED' = "PARTIALLY_FILLED";
       if(index === matchedOrders.length -1) {
         state = response.event === "ORDER_FILLED" ? "FILLED" : "PARTIALLY_FILLED"};
 
-      totalTakerDebited += this.matchOrderExecution(
-        {
+      const takerFill: MatchOrder = {
           orderId: order.orderId,
           price: matchOrder.price,
           userId: order.userId,
@@ -640,10 +586,9 @@ export class Engine {
           tax: 0n,
           state:state,
           reservedClosedQty:order.reservedClosedQty
-        },
-        market,
-        'taker'
-      );
+      };
+      totalTakerDebited += this.matchOrderExecution(takerFill, market, 'taker');
+      takerTax += takerFill.tax;
     });
 
     if (response.event === 'ORDER_FILLED_PARTIALLY') {
@@ -666,13 +611,13 @@ export class Engine {
     // matching is done nothing may stay locked for them (filled or not).
     this.userManager.releaseLockAmount(order.userId,order.orderId);
 
-    return filledResponse(response as any, order, market);
+    return filledResponse(response as any, order, takerTax);
   }
 
   placeOrder(requestOrder: CreateOrderRequest): EngineResponse {
     console.log('placing order-', requestOrder);
 
-    if (requestOrder.leverage === 0n || requestOrder.qty === 0n) {
+    if (requestOrder.leverage <= 0n || requestOrder.qty < minQty({ marketId: requestOrder.marketId })) {
       return rejectOrderResponse('invalid constraints', requestOrder);
     }
     const eventId = this.getNextEventId().toString();
@@ -732,9 +677,9 @@ function filledResponse(
     };
   },
   order: Order,
-  market: Market
+  /** The taker's fees as charged fill by fill (each on that fill's notional, price × qty / QTY_SCALE). */
+  takerTax: bigint
 ): EngineResponse {
-  const takerTax = market.calculatetax(BigInt(payload.payload.filled) * order.price, 'taker');
   return {
     event: payload.event,
     eventId: '0',
@@ -764,6 +709,11 @@ function filledResponse(
   };
 }
 
+/** Margin plus worst-case taker fee to lock for opening `qty` base units at `price` (M1, F2). */
+function openingLock(market: Market, qty: bigint, price: bigint, leverage: bigint): bigint {
+  return marginFor({ entry: price, qty, leverage }) + market.calculatetax(notional(price, qty), 'taker');
+}
+
 /**
  * B3 / M2 / L5: the engine is the authority on leverage.
  * Returns an error message, or null when the leverage is allowed on this market.
@@ -774,8 +724,8 @@ export function validateLeverage(leverage: bigint, mmr: bigint): string | null {
   if (leverage < MIN_LEVERAGE || leverage > max) {
     return `leverage must be between ${MIN_LEVERAGE}x and ${max}x on this market`;
   }
-  // 1/L > m, written as a position with margin 1 and notional L so it stays exact.
-  if (!isSolventAtOpen({ entry: leverage, qty: 1n, initialMargin: 1n, mmr })) {
+  // 1/L > m, written as one coin at price L with margin 1 so it stays exact.
+  if (!isSolventAtOpen({ entry: leverage, qty: QTY_SCALE, initialMargin: 1n, mmr })) {
     return `leverage ${leverage}x would be liquidatable at open`;
   }
   return null;

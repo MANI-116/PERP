@@ -39,6 +39,7 @@ export interface TransmitMatchOrder{
     price:string,
     orderId:string,
     userId:string,
+    /** base units: coins × QTY_SCALE (1e8), as an integer string */
     qtyTransfered:string,
     timestamp:string,
     leverage:string,
@@ -95,10 +96,11 @@ export interface TransmitPosition{
     id:string,
     userId:string,
     marketId:string,
-    /** floor(avgPrice × qty / initialMargin) */
+    /** notional / initialMargin rounded to the nearest whole x (notional = avgPrice × qty / QTY_SCALE) */
     effectiveLeverage:string,
     side:string,
     state:string,
+    /** base units: coins × QTY_SCALE (1e8), as an integer string */
     qty:string,
     avgPrice:string,
     liquidationPrice:string,

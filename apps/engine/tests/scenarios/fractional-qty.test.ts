@@ -45,8 +45,9 @@ function openFractional() {
   const ex = exchange();
   const { engine } = ex;
   expect(
-    engine.placeOrder(anOrder().id('bob-ask').by('bob').on('btc').short().limit(usd('98000')).qty(coins('0.05')).leverage(10n).build())
-      .event,
+    engine.placeOrder(
+      anOrder().id('bob-ask').by('bob').on('btc').short().limit(usd('98000')).qty(coins('0.05')).leverage(10n).build(),
+    ).event,
   ).toBe('ORDER_ACCEPTED');
   const first = engine.placeOrder(
     anOrder().id('alice-1').by('alice').on('btc').long().limit(usd('98000')).qty(coins('0.02')).leverage(10n).build(),
@@ -60,7 +61,9 @@ function openFractional() {
 describe('Opening 0.05 BTC in two partial fills', () => {
   it('should lock the resting short its margin plus the worst-case fee: 490 + 0.049 USD', () => {
     const { engine, users } = exchange();
-    engine.placeOrder(anOrder().by('bob').on('btc').short().limit(usd('98000')).qty(coins('0.05')).leverage(10n).build());
+    engine.placeOrder(
+      anOrder().by('bob').on('btc').short().limit(usd('98000')).qty(coins('0.05')).leverage(10n).build(),
+    );
     // notional 98,000 × 0.05 = 4,900; IM 4,900 / 10 = 490; taker fee 4,900 × 0.001% = 0.049
     expect(balance(users, 'bob')).toEqual({ available: START - usd('490.049'), locked: usd('490.049') });
   });
@@ -106,8 +109,12 @@ describe('Opening 0.05 BTC in two partial fills', () => {
 
   it('should show depth in base units while the ask is partly filled', () => {
     const { engine, markets } = exchange();
-    engine.placeOrder(anOrder().by('bob').on('btc').short().limit(usd('98000')).qty(coins('0.05')).leverage(10n).build());
-    engine.placeOrder(anOrder().by('alice').on('btc').long().limit(usd('98000')).qty(coins('0.02')).leverage(10n).build());
+    engine.placeOrder(
+      anOrder().by('bob').on('btc').short().limit(usd('98000')).qty(coins('0.05')).leverage(10n).build(),
+    );
+    engine.placeOrder(
+      anOrder().by('alice').on('btc').long().limit(usd('98000')).qty(coins('0.02')).leverage(10n).build(),
+    );
     // 0.05 − 0.02 = 0.03 coin = 3,000,000 base units left at 98,000
     expect(markets.getMarket('btc')!.orderbook.asks.get(usd('98000'))?.totalQty).toBe(coins('0.03'));
   });
@@ -117,9 +124,19 @@ describe('Closing 0.05 BTC at 99,000', () => {
   function closeAll() {
     const ex = openFractional();
     // Bob rests a buy that closes his short; Alice sells into it, closing her long.
-    ex.engine.placeOrder(anOrder().id('bob-close').by('bob').on('btc').long().limit(usd('99000')).qty(coins('0.05')).leverage(10n).build());
+    ex.engine.placeOrder(
+      anOrder().id('bob-close').by('bob').on('btc').long().limit(usd('99000')).qty(coins('0.05')).leverage(10n).build(),
+    );
     const res = ex.engine.placeOrder(
-      anOrder().id('alice-close').by('alice').on('btc').short().limit(usd('99000')).qty(coins('0.05')).leverage(10n).build(),
+      anOrder()
+        .id('alice-close')
+        .by('alice')
+        .on('btc')
+        .short()
+        .limit(usd('99000'))
+        .qty(coins('0.05'))
+        .leverage(10n)
+        .build(),
     );
     return { ...ex, res };
   }
@@ -156,7 +173,9 @@ describe('Closing 0.05 BTC at 99,000', () => {
 describe('Reduce-only trim at a fractional size', () => {
   it('should trim a 0.08 close to the 0.05 held and reserve exactly 0.05', () => {
     const { engine, users, markets } = openFractional();
-    engine.placeOrder(anOrder().id('trim').by('alice').on('btc').short().limit(usd('120000')).qty(coins('0.08')).leverage(10n).build());
+    engine.placeOrder(
+      anOrder().id('trim').by('alice').on('btc').short().limit(usd('120000')).qty(coins('0.08')).leverage(10n).build(),
+    );
     const p = position(markets, users, 'alice')!;
     expect(p.reservedQuantity).toBe(coins('0.05'));
     expect(markets.getMarket('btc')!.orderbook.asks.get(usd('120000'))?.totalQty).toBe(coins('0.05'));
@@ -167,7 +186,9 @@ describe('One base unit', () => {
   it('should trade 0.00000001 BTC at 98,000: notional 0.00098 USD, IM 0.000098 USD', () => {
     const { engine, users, markets } = exchange();
     engine.placeOrder(anOrder().by('bob').on('btc').short().limit(usd('98000')).qty(1n).leverage(10n).build());
-    const res = engine.placeOrder(anOrder().by('alice').on('btc').long().limit(usd('98000')).qty(1n).leverage(10n).build());
+    const res = engine.placeOrder(
+      anOrder().by('alice').on('btc').long().limit(usd('98000')).qty(1n).leverage(10n).build(),
+    );
     expect(res.event).toBe('ORDER_FILLED' as never);
     const p = position(markets, users, 'alice')!;
     expect(p.qty).toBe(1n);

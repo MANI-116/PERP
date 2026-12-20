@@ -1,4 +1,5 @@
 import { MarketManager, Node, Position } from '@repo/engine-package';
+import { formatQty } from '@repo/domain';
 import { sender } from '.';
 
 function generateId() {
@@ -80,7 +81,8 @@ class LiquidationEngine {
             marketId: market.marketId,
             type: 'MARKET',
             side: 'SHORT',
-            qty: position.value.qty,
+            // The stream carries coins, like the API: base units → "0.05" (exact round trip via parseQty).
+            qty: formatQty(position.value.qty),
             leverage: '1',
             liquidationId: `lqOrder:${market.marketId}:${counter}`,
           };
@@ -126,7 +128,8 @@ class LiquidationEngine {
             marketId: market.marketId,
             type: 'MARKET',
             side: 'LONG',
-            qty: position.value.qty,
+            // The stream carries coins, like the API: base units → "0.05" (exact round trip via parseQty).
+            qty: formatQty(position.value.qty),
             leverage: '1',
             liquidationId: `lqOrder:${market.marketId}:${counter}`,
           };

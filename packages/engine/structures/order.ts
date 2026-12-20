@@ -1,5 +1,6 @@
 import type { IMarket, OrderSide, OrderStatus, OrderType } from '@repo/types';
 import { z } from 'zod';
+import { initialMargin } from '@repo/domain';
 import type { Id, GiveSnapshot } from '@repo/types';
 
 const orderSnapshotSchema = z.object({
@@ -45,7 +46,8 @@ export class Order implements GiveSnapshot, Id {
   ) {
     this.id = orderId;
     if (this.orderId === '' || this.orderId === undefined) throw new Error('orderId is needed');
-    this.initialMargin = (this.qty * this.price) / this.leverage;
+    // qty in base units: price × qty / (QTY_SCALE × leverage), rounded up (M1). A MARKET order has price 0.
+    this.initialMargin = this.leverage > 0n ? initialMargin({ entry: this.price, qty: this.qty, leverage: this.leverage }) : 0n;
   }
   giveSnapshot() {
     return JSON.stringify({

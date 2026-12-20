@@ -10,3 +10,4 @@ export * from './market';
 export * from './userManager';
 export * from './marketManager';
 export * from './engine';
+export * from './snapshotMigration';

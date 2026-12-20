@@ -42,6 +42,7 @@ export interface CreateOrderRequest{
     userId:string,
     side:OrderSide,
     leverage:bigint,
+    /** base units: coins × QTY_SCALE (1e8) */
     qty:bigint,
     price:bigint,
     orderId:string,
@@ -60,6 +61,7 @@ export interface CreateOrderCommand{
     userId:string,
     side:OrderSide,
     leverage:string,
+    /** decimal coin string, at most 8 decimals ("0.05"); the engine converts it with parseQty */
     qty:string,
     price:string,
     orderId:string
