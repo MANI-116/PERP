@@ -10,17 +10,6 @@ import "../globals.css";
 export const metadata: Metadata = {
   title: "PerpX — Perpetual Futures Exchange",
   description: "Real-time perpetual futures trading with limit and market orders",
-  icons: {
-    icon: [
-      { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
-      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/favicon-48.png", sizes: "48x48", type: "image/png" },
-      { url: "/favicon-64.png", sizes: "64x64", type: "image/png" },
-      { url: "/app-icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/app-icon-512.png", sizes: "512x512", type: "image/png" },
-    ],
-    apple: "/apple-touch-icon-180.png",
-  },
 };
 
 /** Claims the backend puts in the session token. */
