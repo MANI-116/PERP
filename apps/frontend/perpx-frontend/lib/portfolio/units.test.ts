@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'bun:test';
 
-import { QTY_SCALE, liquidationPriceFor, marginFor, pnlFor } from './units';
+import { QTY_SCALE, formatQty, liquidationPriceFor, marginFor, pnlFor } from './units';
 
 const USD = 100_000_000n;
 const coins = (n: number) => BigInt(Math.round(n * 1e8)); // test helper: exact for the sizes used here
@@ -60,5 +60,17 @@ describe('liquidationPriceFor', () => {
 
   it('should keep QTY_SCALE at 1e8, the value @repo/domain will export', () => {
     expect(QTY_SCALE).toBe(100_000_000n);
+  });
+});
+
+describe('formatQty', () => {
+  it.each([
+    [5_000_000n, '0.05'],
+    [250_000_000n, '2.5'],
+    [100_000_000_000n, '1,000'],
+    [1n, '0.00000001'],
+    [0n, '0'],
+  ])('should show %p base units as %p coins', (qty, text) => {
+    expect(formatQty(qty)).toBe(text);
   });
 });

@@ -10,6 +10,8 @@
  */
 import { liquidationPrice, sideSign, type Side } from '@repo/domain';
 
+import { formatUnits } from '@/lib/format';
+
 export const QTY_SCALE = 100_000_000n;
 
 function floorDiv(a: bigint, b: bigint): bigint {
@@ -39,4 +41,9 @@ export function liquidationPriceFor(input: {
   mmr: bigint;
 }): bigint {
   return liquidationPrice({ ...input, initialMargin: input.initialMargin * QTY_SCALE });
+}
+
+/** A size in coins, exact, without trailing zeros: 5,000,000 units → "0.05". */
+export function formatQty(qty: bigint): string {
+  return formatUnits(qty, QTY_SCALE, 8).replace(/\.?0+$/, '');
 }
