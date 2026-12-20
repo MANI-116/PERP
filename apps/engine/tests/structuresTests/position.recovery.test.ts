@@ -5,13 +5,13 @@
  */
 import { describe, expect, it } from 'bun:test';
 import { Position } from '@repo/engine-package';
-import { aPosition, toEnginePosition, usd } from '../support';
+import { aPosition, coins, toEnginePosition, usd } from '../support';
 
 function withReservations() {
   // Long 10 @ 100 USD, 10x → margin 100 USD.
-  const position = toEnginePosition(aPosition().long().entry(usd('100')).qty(10n).leverage(10n).build());
-  expect(position.reserveClosedQty('close-a', 3n).success).toBe(true);
-  expect(position.reserveClosedQty('close-b', 4n).success).toBe(true);
+  const position = toEnginePosition(aPosition().long().entry(usd('100')).qty(coins('10')).leverage(10n).build());
+  expect(position.reserveClosedQty('close-a', coins('3')).success).toBe(true);
+  expect(position.reserveClosedQty('close-b', coins('4')).success).toBe(true);
   return position;
 }
 
@@ -23,20 +23,20 @@ describe('Position snapshot recovery (S1)', () => {
 
   it('should keep the total reserved quantity after recovery', () => {
     const recovered = Position.createFromSnapshot(withReservations().giveSnapshot())!;
-    expect(recovered.reservedQuantity).toBe(7n); // 3 + 4
+    expect(recovered.reservedQuantity).toBe(coins('7')); // 3 + 4 coins
   });
 
   it("should keep each order's reservation so a cancel releases exactly its own quantity", () => {
     const recovered = Position.createFromSnapshot(withReservations().giveSnapshot())!;
     recovered.releaseReservedCloseQty('close-a');
-    expect(recovered.reservedQuantity).toBe(4n); // only close-b remains
+    expect(recovered.reservedQuantity).toBe(coins('4')); // only close-b remains
   });
 
   it('should refuse to over-reserve after recovery', () => {
     const recovered = Position.createFromSnapshot(withReservations().giveSnapshot())!;
     // 10 held, 7 reserved → only 3 left to reserve.
-    expect(recovered.reserveClosedQty('close-c', 4n).success).toBe(false);
-    expect(recovered.reserveClosedQty('close-c', 3n).success).toBe(true);
+    expect(recovered.reserveClosedQty('close-c', coins('4')).success).toBe(false);
+    expect(recovered.reserveClosedQty('close-c', coins('3')).success).toBe(true);
   });
 
   it('should produce an identical snapshot after a round trip', () => {

@@ -1,10 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { Position } from "@repo/engine-package";
+import { QTY_SCALE } from "@repo/domain";
+
+/** Quantities are base units: N coins = N × QTY_SCALE (unit change, docs/testing-strategy.md §7). */
+const Q = QTY_SCALE;
 
 function createPosition() {
   return new Position(
     "user-1",
-    10n,
+    10n * Q,
     100n,
     "LONG",
     50n,
@@ -24,7 +28,7 @@ describe("Position Accounting Invariants", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
@@ -38,7 +42,7 @@ describe("Position Accounting Invariants", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
@@ -52,19 +56,19 @@ describe("Position Accounting Invariants", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
 
     position.addFill(
       140n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
 
-    expect(position.qty).toBe(30n);
+    expect(position.qty).toBe(30n * Q);
 
     // (100*10 + 120*10 + 140*10)/30
     expect(position.avgPrice).toBe(120n);
@@ -78,9 +82,9 @@ describe("Position Accounting Invariants", () => {
 
     const beforeMargin = position.initialMargin;
 
-    closePosition(position, 5n);
+    closePosition(position, 5n * Q);
 
-    expect(position.qty).toBe(5n);
+    expect(position.qty).toBe(5n * Q);
 
     expect(position.initialMargin)
       .toBe(beforeMargin / 2n);
@@ -90,12 +94,12 @@ describe("Position Accounting Invariants", () => {
     const position = createPosition();
 
     const marginPerQtyBefore =
-      position.initialMargin / position.qty;
+      (position.initialMargin * Q) / position.qty;
 
-    closePosition(position, 4n);
+    closePosition(position, 4n * Q);
 
     const marginPerQtyAfter =
-      position.initialMargin / position.qty;
+      (position.initialMargin * Q) / position.qty;
 
     expect(marginPerQtyAfter)
       .toBe(marginPerQtyBefore);
@@ -103,21 +107,21 @@ describe("Position Accounting Invariants", () => {
 
   it("should reject a close reservation larger than the position", () => {
     const position = createPosition();
-    expect(position.reserveClosedQty("oversized-close", 15n).success).toBe(false);
+    expect(position.reserveClosedQty("oversized-close", 15n * Q).success).toBe(false);
     expect(position.side).toBe("LONG");
-    expect(position.qty).toBe(10n);
+    expect(position.qty).toBe(10n * Q);
     expect(position.initialMargin).toBe(100n);
   });
 
   it("should leave the average price unchanged when an oversized close is rejected", () => {
     const position = createPosition();
-    expect(position.reserveClosedQty("oversized-close", 15n).success).toBe(false);
+    expect(position.reserveClosedQty("oversized-close", 15n * Q).success).toBe(false);
     expect(position.avgPrice).toBe(100n);
   });
 
   it("should not reserve quantity for an oversized close", () => {
     const position = createPosition();
-    expect(position.reserveClosedQty("oversized-close", 15n).success).toBe(false);
+    expect(position.reserveClosedQty("oversized-close", 15n * Q).success).toBe(false);
     expect(position.reservedQuantity).toBe(0n);
   });
 
@@ -126,7 +130,7 @@ describe("Position Accounting Invariants", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
@@ -142,7 +146,7 @@ describe("Position Accounting Invariants", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
@@ -156,12 +160,12 @@ describe("Position Accounting Invariants", () => {
   const position = createPosition();
 
   const beforeRatio =
-    position.initialMargin / position.qty;
+    (position.initialMargin * Q) / position.qty;
 
-  closePosition(position, 5n);
+  closePosition(position, 5n * Q);
 
   const afterRatio =
-    position.initialMargin / position.qty;
+    (position.initialMargin * Q) / position.qty;
 
   expect(afterRatio).toBe(beforeRatio);
 });
@@ -185,7 +189,7 @@ describe("Position Accounting Invariants", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
@@ -207,7 +211,7 @@ describe("Position Accounting Invariants", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
@@ -227,7 +231,7 @@ describe("Position Accounting Invariants", () => {
   it("should preserve unrealized pnl exactly after recovery", () => {
     const position = new Position(
       "user-1",
-      10n,
+      10n * Q,
       100n,
       "LONG",
       50n,
@@ -254,7 +258,7 @@ describe("Position invariants checks", () => {
     const position = createPosition();
 
     expect(position.userId).toBe("user-1");
-    expect(position.qty).toBe(10n);
+    expect(position.qty).toBe(10n * Q);
     expect(position.avgPrice).toBe(100n);
     expect(position.state).toBe("OPEN");
   });
@@ -262,7 +266,7 @@ describe("Position invariants checks", () => {
   it("should calculate unrealized pnl for long position", () => {
     const position = new Position(
       "user-1",
-      10n,
+      10n * Q,
       100n,
       "LONG",
       50n,
@@ -276,7 +280,7 @@ describe("Position invariants checks", () => {
   it("should calculate unrealized pnl for short position", () => {
     const position = new Position(
       "user-1",
-      10n,
+      10n * Q,
       100n,
       "SHORT",
       50n,
@@ -292,12 +296,12 @@ describe("Position invariants checks", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
 
-    expect(position.qty).toBe(20n);
+    expect(position.qty).toBe(20n * Q);
     expect(position.avgPrice).not.toBe(100n);
   });
 
@@ -309,7 +313,7 @@ describe("Position invariants checks", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
@@ -323,12 +327,12 @@ describe("Position invariants checks", () => {
 
     position.addFill(
       120n,
-      15n,
+      15n * Q,
       10n,
       "LONG"
     );
 
-    expect(position.qty).toBe(25n);
+    expect(position.qty).toBe(25n * Q);
   });
 
   it("should reduce position on opposite side fill", () => {
@@ -337,9 +341,9 @@ describe("Position invariants checks", () => {
     const previousAvgPrice =
       position.avgPrice;
 
-    closePosition(position, 5n);
+    closePosition(position, 5n * Q);
 
-    expect(position.qty).toBe(5n);
+    expect(position.qty).toBe(5n * Q);
 
     expect(position.avgPrice)
       .toBe(previousAvgPrice);
@@ -354,7 +358,7 @@ describe("Position invariants checks", () => {
     const beforePrice =
       position.avgPrice;
 
-    closePosition(position, 5n);
+    closePosition(position, 5n * Q);
 
     expect(position.avgPrice)
       .toBe(beforePrice);
@@ -363,41 +367,41 @@ describe("Position invariants checks", () => {
   it("should reduce quantity correctly", () => {
     const position = createPosition();
 
-    closePosition(position, 4n);
+    closePosition(position, 4n * Q);
 
-    expect(position.qty).toBe(6n);
+    expect(position.qty).toBe(6n * Q);
   });
 
   it("should reject an oversized close reservation", () => {
     const position = createPosition();
-    expect(position.reserveClosedQty("oversized-close", 15n).success).toBe(false);
+    expect(position.reserveClosedQty("oversized-close", 15n * Q).success).toBe(false);
     expect(position.side).toBe("LONG");
-    expect(position.qty).toBe(10n);
+    expect(position.qty).toBe(10n * Q);
     expect(position.state).toBe("OPEN");
   });
 
   it("should retain the existing side when an oversized close is rejected", () => {
     const position = createPosition();
-    expect(position.reserveClosedQty("oversized-close", 15n).success).toBe(false);
+    expect(position.reserveClosedQty("oversized-close", 15n * Q).success).toBe(false);
     expect(position.side).toBe("LONG");
   });
 
   it("should retain the existing quantity when an oversized close is rejected", () => {
     const position = createPosition();
-    expect(position.reserveClosedQty("oversized-close", 15n).success).toBe(false);
-    expect(position.qty).toBe(10n);
+    expect(position.reserveClosedQty("oversized-close", 15n * Q).success).toBe(false);
+    expect(position.qty).toBe(10n * Q);
   });
 
   it("should retain the existing average price when an oversized close is rejected", () => {
     const position = createPosition();
-    expect(position.reserveClosedQty("oversized-close", 15n).success).toBe(false);
+    expect(position.reserveClosedQty("oversized-close", 15n * Q).success).toBe(false);
     expect(position.avgPrice).toBe(100n);
   });
 
   it("should close position", () => {
     const position = createPosition();
 
-    closePosition(position, 10n);
+    closePosition(position, 10n * Q);
 
     expect(position.state)
       .toBe("CLOSED");
@@ -462,7 +466,7 @@ describe("Position invariants checks", () => {
   it("should preserve unrealized pnl after recovery", () => {
     const position = new Position(
       "user-1",
-      10n,
+      10n * Q,
       100n,
       "LONG",
       50n,
@@ -575,7 +579,7 @@ describe("Position", () => {
     const position = createPosition();
 
     expect(position.userId).toBe("user-1");
-    expect(position.qty).toBe(10n);
+    expect(position.qty).toBe(10n * Q);
     expect(position.avgPrice).toBe(100n);
     expect(position.state).toBe("OPEN");
   });
@@ -583,7 +587,7 @@ describe("Position", () => {
   it("should calculate unrealized pnl", () => {
     const position = new Position(
       "user-1",
-      10n,
+      10n * Q,
       100n,
       "LONG",
       50n,
@@ -599,12 +603,12 @@ describe("Position", () => {
 
     position.addFill(
       120n,
-      10n,
+      10n * Q,
       10n,
       "LONG"
     );
 
-    expect(position.qty).toBe(20n);
+    expect(position.qty).toBe(20n * Q);
     expect(position.avgPrice).not.toBe(100n);
   });
 
@@ -614,9 +618,9 @@ describe("Position", () => {
     const previousAvgPrice =
       position.avgPrice;
 
-    closePosition(position, 5n);
+    closePosition(position, 5n * Q);
 
-    expect(position.qty).toBe(5n);
+    expect(position.qty).toBe(5n * Q);
 
     expect(position.avgPrice)
       .toBe(previousAvgPrice);
@@ -627,16 +631,16 @@ describe("Position", () => {
 
   it("should reject an oversized close reservation", () => {
     const position = createPosition();
-    expect(position.reserveClosedQty("oversized-close", 15n).success).toBe(false);
+    expect(position.reserveClosedQty("oversized-close", 15n * Q).success).toBe(false);
     expect(position.side).toBe("LONG");
-    expect(position.qty).toBe(10n);
+    expect(position.qty).toBe(10n * Q);
     expect(position.state).toBe("OPEN");
   });
 
   it("should close position", () => {
     const position = createPosition();
 
-    closePosition(position, 10n);
+    closePosition(position, 10n * Q);
 
     expect(position.state)
       .toBe("CLOSED");

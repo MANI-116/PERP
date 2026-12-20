@@ -1,4 +1,4 @@
-import { MMR_SCALE, PRICE_SCALE } from '../units';
+import { MMR_SCALE, PRICE_SCALE, QTY_SCALE } from '../units';
 
 const DECIMAL = /^-?\d+(\.\d+)?$/;
 
@@ -22,6 +22,11 @@ function decimalToScaled(value: string, scale: bigint, what: string): bigint {
 /** USD (or any price) in engine units: `usd("98412.5")` → 9_841_250_000_000n. */
 export function usd(value: string): bigint {
   return decimalToScaled(value, PRICE_SCALE, 'usd');
+}
+
+/** A coin quantity in base units (QTY_SCALE = 1e8): `coins("0.05")` → 5_000_000n. */
+export function coins(value: string): bigint {
+  return decimalToScaled(value, QTY_SCALE, 'coins');
 }
 
 /** A percentage as the engine's per-mille maintenance margin: `mmrPct("0.5")` → 5n. */

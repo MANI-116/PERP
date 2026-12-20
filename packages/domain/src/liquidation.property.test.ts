@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { liquidationPrice } from './liquidation';
 import { initialMargin, isSolventAtOpen, maxLeverage } from './margin';
-import { MMR_SCALE, sideSign, type Side } from './units';
+import { MMR_SCALE, QTY_SCALE, sideSign, type Side } from './units';
+import { ceilDiv } from './math';
 import { forAll, randomBigInt, usd } from './testing';
 
 type Case = { side: Side; entry: bigint; qty: bigint; leverage: bigint; mmr: bigint; im: bigint };
@@ -11,17 +12,18 @@ function genCase(next: () => number): Case {
   const mmr = randomBigInt(next, 1n, 100n); // 0.1% … 10%
   const leverage = randomBigInt(next, 1n, maxLeverage(mmr));
   const entry = randomBigInt(next, usd('0.01'), usd('150000'));
-  const qty = randomBigInt(next, 1n, 1000n);
+  // Base units: from one unit up to 1,000 coins, so fractional sizes dominate.
+  const qty = randomBigInt(next, 1n, 1000n * QTY_SCALE);
   return { side, entry, qty, leverage, mmr, im: initialMargin({ entry, qty, leverage }) };
 }
 
 /**
- * Equity minus maintenance at price P, scaled by MMR_SCALE so it stays an exact integer:
- *   (IM + s·(P − E)·q)·S − m·P·q
+ * Equity minus maintenance at price P, scaled by QTY_SCALE·MMR_SCALE so it stays an exact integer:
+ *   (IM·Q + s·(P − E)·q)·M − m·P·q      (q in base units, Q = QTY_SCALE, M = MMR_SCALE)
  */
 function surplus(c: Case, price: bigint, im = c.im): bigint {
-  const equity = im + sideSign(c.side) * (price - c.entry) * c.qty;
-  return equity * MMR_SCALE - c.mmr * price * c.qty;
+  const equityQ = im * QTY_SCALE + sideSign(c.side) * (price - c.entry) * c.qty;
+  return equityQ * MMR_SCALE - c.mmr * price * c.qty;
 }
 
 const RUNS = 2000;
@@ -48,8 +50,9 @@ describe('liquidation properties', () => {
 
   it('L3: adding margin moves Lp away from entry', () => {
     forAll(303, RUNS, genCase, (c) => {
-      // Adding at least 2·q units shifts the exact Lp by more than one unit (deterministic, so the seed reproduces).
-      const extra = 2n * c.qty + c.im / 2n;
+      // Lp moves by extra·Q/q·M/(M ± m) per margin unit, so adding at least 2·ceil(q/Q) units
+      // shifts the exact Lp by more than one price unit (deterministic, so the seed reproduces).
+      const extra = 2n * ceilDiv(c.qty, QTY_SCALE) + c.im / 2n;
       const before = liquidationPrice({ side: c.side, entry: c.entry, qty: c.qty, initialMargin: c.im, mmr: c.mmr });
       const after = liquidationPrice({
         side: c.side,

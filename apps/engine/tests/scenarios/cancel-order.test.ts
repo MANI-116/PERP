@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'bun:test';
 import { Engine, MarketManager, User, UserManager } from '@repo/engine-package';
 import { deleteOrder } from '../../events/deleteOrder';
-import { aMarket, anOrder, usd } from '../support';
+import { aMarket, anOrder, coins, usd } from '../support';
 
 const START = usd('10000');
 
@@ -32,7 +32,7 @@ function balance(users: UserManager, userId: string) {
 
 function restingBid(engine: Engine, orderId: string, userId = 'alice') {
   const res = engine.placeOrder(
-    anOrder().id(orderId).by(userId).on('m').long().limit(usd('90')).qty(2n).leverage(10n).build(),
+    anOrder().id(orderId).by(userId).on('m').long().limit(usd('90')).qty(coins('2')).leverage(10n).build(),
   );
   expect(res.event).toBe('ORDER_ACCEPTED');
 }
@@ -59,7 +59,7 @@ describe('Cancel order ownership (O1)', () => {
 
     expect(res.success).toBe(false);
     expect(res.error).toContain('not the owner');
-    expect(markets.getMarket('m')!.orderbook.bids.get(usd('90'))?.totalQty).toBe(2n);
+    expect(markets.getMarket('m')!.orderbook.bids.get(usd('90'))?.totalQty).toBe(coins('2'));
     expect(balance(users, 'alice')).toEqual(before);
   });
 });
@@ -81,11 +81,11 @@ describe('Cancel a close order (O4)', () => {
   it('should release the close quantity it reserved', () => {
     const { engine, users } = exchange();
     // Alice goes long 2 by lifting Bob's ask at 100.
-    engine.placeOrder(anOrder().id('ask').by('bob').on('m').short().limit(usd('100')).qty(2n).leverage(10n).build());
-    engine.placeOrder(anOrder().id('buy').by('alice').on('m').long().limit(usd('100')).qty(2n).leverage(10n).build());
+    engine.placeOrder(anOrder().id('ask').by('bob').on('m').short().limit(usd('100')).qty(coins('2')).leverage(10n).build());
+    engine.placeOrder(anOrder().id('buy').by('alice').on('m').long().limit(usd('100')).qty(coins('2')).leverage(10n).build());
     // Alice rests a close order (opposite side) above the market: it reserves 2 of her 2.
     engine.placeOrder(
-      anOrder().id('close').by('alice').on('m').short().limit(usd('120')).qty(2n).leverage(10n).build(),
+      anOrder().id('close').by('alice').on('m').short().limit(usd('120')).qty(coins('2')).leverage(10n).build(),
     );
     const reserved = () => {
       const p = users.getPosition('alice', 'm') as { success: boolean; positionId: string };
@@ -95,7 +95,7 @@ describe('Cancel a close order (O4)', () => {
         data: { reservedQuantity: bigint };
       };
     };
-    expect(reserved().data.reservedQuantity).toBe(2n);
+    expect(reserved().data.reservedQuantity).toBe(coins('2'));
 
     expect(deleteOrder({ orderId: 'close', marketId: 'm', userId: 'alice' }).success).toBe(true);
 

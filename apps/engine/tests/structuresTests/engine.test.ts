@@ -5,6 +5,10 @@ import {
   UserManager,
   MarketManager,
 } from "@repo/engine-package";
+import { QTY_SCALE } from "@repo/domain";
+
+/** Quantities are base units: N coins = N × QTY_SCALE (unit change, docs/testing-strategy.md §7). */
+const Q = QTY_SCALE;
 
 function createMarket() {
   return {
@@ -36,7 +40,7 @@ function createOrder(
     marketId: overrides.marketId ?? "btc-usdt",
     side: overrides.side ?? "LONG",
     type: overrides.type ?? "LIMIT",
-    qty: overrides.qty ?? 10n,
+    qty: overrides.qty ?? 10n * Q,
     leverage: overrides.leverage ?? 10n,
     price: overrides.price ?? 100n,
   };
@@ -132,7 +136,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "maker",
         side: "SHORT",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -141,7 +145,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "taker",
         side: "LONG",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -150,7 +154,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "maker",
         side: "LONG",
-        qty: 10n,
+        qty: 10n * Q,
         price: 120n
       })
     );
@@ -159,7 +163,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "taker",
         side: "SHORT",
-        qty: 10n,
+        qty: 10n * Q,
         price: 120n
       })
     );
@@ -191,7 +195,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "maker",
         side: "SHORT",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -200,7 +204,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "taker",
         side: "LONG",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -209,7 +213,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "maker",
         side: "LONG",
-        qty: 10n,
+        qty: 10n * Q,
         price: 90n
       })
     );
@@ -218,7 +222,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "taker",
         side: "SHORT",
-        qty: 10n,
+        qty: 10n * Q,
         price: 90n
       })
     );
@@ -247,7 +251,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "maker",
         side: "SHORT",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -256,7 +260,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "taker",
         side: "LONG",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -268,7 +272,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "maker",
         side: "LONG",
-        qty: 10n,
+        qty: 10n * Q,
         price: 105n
       })
     );
@@ -277,7 +281,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "taker",
         side: "SHORT",
-        qty: 10n,
+        qty: 10n * Q,
         price: 105n
       })
     );
@@ -304,7 +308,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "maker",
         side: "SHORT",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -313,7 +317,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "taker",
         side: "LONG",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -325,7 +329,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "maker",
         side: "LONG",
-        qty: 5n,
+        qty: 5n * Q,
         price: 105n
       })
     );
@@ -334,7 +338,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "taker",
         side: "SHORT",
-        qty: 5n,
+        qty: 5n * Q,
         price: 105n
       })
     );
@@ -361,7 +365,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "maker",
         side: "SHORT",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -370,7 +374,7 @@ describe("Engine Financial Integrity", () => {
       createOrder({
         userId: "taker",
         side: "LONG",
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n
       })
     );
@@ -380,7 +384,7 @@ describe("Engine Financial Integrity", () => {
         createOrder({
           userId: "maker",
           side: "LONG",
-          qty: 15n,
+          qty: 15n * Q,
           price: 120n
         })
       );
@@ -419,7 +423,7 @@ describe("Engine Position Lifecycle", () => {
         orderId:"m1",
         userId:"maker",
         side:"SHORT",
-        qty:10n,
+        qty:10n * Q,
         price:100n
       })
     );
@@ -429,7 +433,7 @@ describe("Engine Position Lifecycle", () => {
         orderId:"t1",
         userId:"taker",
         side:"LONG",
-        qty:10n,
+        qty:10n * Q,
         price:100n
       })
     );
@@ -453,7 +457,7 @@ describe("Engine Position Lifecycle", () => {
         orderId:"m2",
         userId:"maker",
         side:"SHORT",
-        qty:5n,
+        qty:5n * Q,
         price:110n
       })
     );
@@ -463,7 +467,7 @@ describe("Engine Position Lifecycle", () => {
         orderId:"t2",
         userId:"taker",
         side:"LONG",
-        qty:5n,
+        qty:5n * Q,
         price:110n
       })
     );
@@ -511,7 +515,7 @@ describe("Engine Position Lifecycle", () => {
       createOrder({
         userId:"maker",
         side:"SHORT",
-        qty:10n,
+        qty:10n * Q,
         price:100n
       })
     );
@@ -520,7 +524,7 @@ describe("Engine Position Lifecycle", () => {
       createOrder({
         userId:"taker",
         side:"LONG",
-        qty:10n,
+        qty:10n * Q,
         price:100n
       })
     );
@@ -529,7 +533,7 @@ describe("Engine Position Lifecycle", () => {
       createOrder({
         userId:"maker",
         side:"LONG",
-        qty:4n,
+        qty:4n * Q,
         price:120n
       })
     );
@@ -538,7 +542,7 @@ describe("Engine Position Lifecycle", () => {
       createOrder({
         userId:"taker",
         side:"SHORT",
-        qty:4n,
+        qty:4n * Q,
         price:120n
       })
     );
@@ -581,7 +585,7 @@ describe("Engine Position Lifecycle", () => {
       createOrder({
         userId:"maker",
         side:"SHORT",
-        qty:10n,
+        qty:10n * Q,
         price:100n
       })
     );
@@ -590,7 +594,7 @@ describe("Engine Position Lifecycle", () => {
       createOrder({
         userId:"taker",
         side:"LONG",
-        qty:10n,
+        qty:10n * Q,
         price:100n
       })
     );
@@ -599,7 +603,7 @@ describe("Engine Position Lifecycle", () => {
       createOrder({
         userId:"maker",
         side:"LONG",
-        qty:10n,
+        qty:10n * Q,
         price:120n
       })
     );
@@ -608,7 +612,7 @@ describe("Engine Position Lifecycle", () => {
       createOrder({
         userId:"taker",
         side:"SHORT",
-        qty:10n,
+        qty:10n * Q,
         price:120n
       })
     );
@@ -650,7 +654,7 @@ describe("Engine Position Lifecycle", () => {
 //       createOrder({
 //         userId:"maker",
 //         side:"SHORT",
-//         qty:10n,
+//         qty:10n * Q,
 //         price:100n
 //       })
 //     );
@@ -659,7 +663,7 @@ describe("Engine Position Lifecycle", () => {
 //       createOrder({
 //         userId:"taker",
 //         side:"LONG",
-//         qty:10n,
+//         qty:10n * Q,
 //         price:100n
 //       })
 //     );
@@ -682,7 +686,7 @@ describe("Engine Position Lifecycle", () => {
 //       createOrder({
 //         userId:"maker",
 //         side:"LONG",
-//         qty:15n,
+//         qty:15n * Q,
 //         price:120n
 //       })
 //     );
@@ -691,7 +695,7 @@ describe("Engine Position Lifecycle", () => {
 //       createOrder({
 //         userId:"taker",
 //         side:"SHORT",
-//         qty:15n,
+//         qty:15n * Q,
 //         price:120n
 //       })
 //     );
@@ -747,7 +751,7 @@ it("should cap an oversized opposite order and fully close the position", () => 
       orderId: "m1",
       userId: "maker",
       side: "SHORT",
-      qty: 10n,
+      qty: 10n * Q,
       price: 100n
     })
   );
@@ -757,7 +761,7 @@ it("should cap an oversized opposite order and fully close the position", () => 
       orderId: "t1",
       userId: "taker",
       side: "LONG",
-      qty: 10n,
+      qty: 10n * Q,
       price: 100n
     })
   );
@@ -777,7 +781,7 @@ it("should cap an oversized opposite order and fully close the position", () => 
       orderId: "m2",
       userId: "maker",
       side: "LONG",
-      qty: 15n,
+      qty: 15n * Q,
       price: 105n
     })
   );
@@ -787,7 +791,7 @@ it("should cap an oversized opposite order and fully close the position", () => 
       orderId: "t2",
       userId: "taker",
       side: "SHORT",
-      qty: 15n,
+      qty: 15n * Q,
       price: 105n
     })
   );
@@ -852,7 +856,7 @@ describe("Engine", () => {
 
     const response = engine.placeOrder(
       createOrder({
-        qty: 100n,
+        qty: 100n * Q,
         leverage: 1n,
       })
     );
@@ -913,7 +917,7 @@ describe("Engine", () => {
 
     engine.placeOrder(
       createOrder({
-        qty: 10n,
+        qty: 10n * Q,
         price: 100n,
         leverage: 10n,
         side: "SHORT",
@@ -964,7 +968,7 @@ describe("Engine", () => {
         userId: "maker",
         side: "SHORT",
         price: 100n,
-        qty: 10n,
+        qty: 10n * Q,
       })
     );
 
@@ -974,7 +978,7 @@ describe("Engine", () => {
           userId: "taker",
           side: "LONG",
           price: 100n,
-          qty: 10n,
+          qty: 10n * Q,
         })
       );
 
@@ -1108,7 +1112,7 @@ describe("Order-specific lock accounting", () => {
       orderId: "partial-maker",
       userId: "maker",
       side: "SHORT",
-      qty: 4n,
+      qty: 4n * Q,
       price: 100n,
     }));
 
@@ -1116,7 +1120,7 @@ describe("Order-specific lock accounting", () => {
       orderId: takerOrderId,
       userId: "taker",
       side: "LONG",
-      qty: 10n,
+      qty: 10n * Q,
       price: 100n,
     }));
 
@@ -1145,14 +1149,14 @@ describe("Order-specific lock accounting", () => {
     userManager.rampUser("taker", 1000n);
     marketManager.addMarket(createMarket());
 
-    engine.placeOrder(createOrder({ orderId: "maker-one-order", userId: "maker-one", side: "SHORT", qty: 4n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "maker-two-order", userId: "maker-two", side: "SHORT", qty: 6n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "maker-one-order", userId: "maker-one", side: "SHORT", qty: 4n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "maker-two-order", userId: "maker-two", side: "SHORT", qty: 6n * Q, price: 100n }));
 
     const response = engine.placeOrder(createOrder({
       orderId: "multi-maker-taker",
       userId: "taker",
       side: "LONG",
-      qty: 10n,
+      qty: 10n * Q,
       price: 100n,
     }));
 
@@ -1171,7 +1175,7 @@ describe("Order-specific lock accounting", () => {
     userManager.rampUser("snapshot-user", 1000n);
     marketManager.addMarket(createMarket());
 
-    engine.placeOrder(createOrder({ orderId, userId: "snapshot-user", side: "SHORT", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId, userId: "snapshot-user", side: "SHORT", qty: 10n * Q, price: 100n }));
     const snapshot = engine.getSnapshot();
 
     Engine.reset();
@@ -1211,16 +1215,16 @@ describe("Position indexing regression", () => {
     marketManager.addMarket(createMarket());
 
     // Alice opens LONG 10 against the opener's resting SHORT order.
-    engine.placeOrder(createOrder({ orderId: "open-short", userId: "opener", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "open-long", userId: "alice", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "open-short", userId: "opener", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "open-long", userId: "alice", side: "LONG", qty: 10n * Q, price: 100n }));
 
     // Alice closes 5, leaving a LONG 5 position that must remain indexed as LONG.
-    engine.placeOrder(createOrder({ orderId: "partial-close", userId: "alice", side: "SHORT", qty: 5n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "partial-close-match", userId: "first-closer", side: "LONG", qty: 5n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "partial-close", userId: "alice", side: "SHORT", qty: 5n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "partial-close-match", userId: "first-closer", side: "LONG", qty: 5n * Q, price: 100n }));
 
     // Closing the final 5 must remove Alice's position reference completely.
-    engine.placeOrder(createOrder({ orderId: "final-close", userId: "alice", side: "SHORT", qty: 5n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "final-close-match", userId: "final-closer", side: "LONG", qty: 5n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "final-close", userId: "alice", side: "SHORT", qty: 5n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "final-close-match", userId: "final-closer", side: "LONG", qty: 5n * Q, price: 100n }));
 
     expect(userManager.getPosition("alice", "btc-usdt").success).toBe(false);
     const positions = userManager.getPositions("alice");
@@ -1262,8 +1266,8 @@ describe("Engine Recovery Integration - Snapshot & Restore", () => {
     userManager.rampUser("taker", 5000n);
     marketManager.addMarket(createMarket());
 
-    engine.placeOrder(createOrder({ userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
 
     const snapshotStr = engine.getSnapshot();
 
@@ -1301,8 +1305,8 @@ describe("Engine Recovery Integration - Snapshot & Restore", () => {
     userManager.rampUser("taker", 10000n);
     marketManager.addMarket(createMarket());
 
-    engine.placeOrder(createOrder({ userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
 
     // Manually set a liquidation counter
     engine.liquidationCounters.set("btc-usdt", 5n);
@@ -1324,7 +1328,7 @@ describe("Engine Recovery Integration - Snapshot & Restore", () => {
 
     // A liquidation at counter 6 should pass (counter 5 is in the engine, 6 is newer)
     const response = restored!.placeOrder({
-      ...createOrder({ userId: "maker", side: "SHORT", qty: 10n, price: 100n }),
+      ...createOrder({ userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }),
       liquidationId: "lqOrder:btc-usdt:6",
     });
     expect(response.event).not.toBe("ORDER_REJECTED");
