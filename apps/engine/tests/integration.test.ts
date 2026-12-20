@@ -5,6 +5,10 @@ import {
   UserManager,
   MarketManager,
 } from "@repo/engine-package";
+import { QTY_SCALE } from "@repo/domain";
+
+/** Quantities are base units: N coins = N × QTY_SCALE (unit change, docs/testing-strategy.md §7). */
+const Q = QTY_SCALE;
 
 // ── Shared helpers ──────────────────────────────────────
 
@@ -35,7 +39,7 @@ function createOrder(overrides: Partial<{
     marketId: overrides.marketId ?? "btc-usdt",
     side: overrides.side ?? "LONG",
     type: overrides.type ?? "LIMIT",
-    qty: overrides.qty ?? 10n,
+    qty: overrides.qty ?? 10n * Q,
     leverage: overrides.leverage ?? 10n,
     price: overrides.price ?? 100n,
     liquidationId: overrides.liquidationId,
@@ -69,7 +73,7 @@ describe("Order Lifecycle", () => {
 
   it("limit order accepted when no crossing", () => {
     const { engine } = seededExchange();
-    const res = engine.placeOrder(createOrder({ orderId: "o1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
+    const res = engine.placeOrder(createOrder({ orderId: "o1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
     expect(res.event).toBe("ORDER_ACCEPTED");
     // @ts-ignore
     expect(res.payload.state).toBe("OPEN");
@@ -87,14 +91,14 @@ describe("Order Lifecycle", () => {
     um.addUser(new User("poor"));
     um.rampUser("poor", 1n);
     MarketManager.create().addMarket(createMarket());
-    const res = engine.placeOrder(createOrder({ userId: "poor", side: "LONG", qty: 100n, price: 1000n, leverage: 1n }));
+    const res = engine.placeOrder(createOrder({ userId: "poor", side: "LONG", qty: 100n * Q, price: 1000n, leverage: 1n }));
     expect(res.event).toBe("ORDER_REJECTED");
   });
 
   it("full fill exchanges matched orders", () => {
     const { engine } = seededExchange();
-    const m1 = engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    const m1 = engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     expect(m1.event).toBe("ORDER_ACCEPTED");
     expect(t1.event).toBe("ORDER_FILLED" as any);
   });
@@ -102,8 +106,8 @@ describe("Order Lifecycle", () => {
   it("partial fill leaves resting order on book", () => {
     const { engine } = seededExchange();
     // Maker places 20 at 100, taker takes 10 → taker fully filled, maker has 10 left
-    const m1 = engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 20n, price: 100n }));
-    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    const m1 = engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 20n * Q, price: 100n }));
+    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     expect(m1.event).toBe("ORDER_ACCEPTED");
     // Taker's order fills completely (got all 10 they wanted)
     expect(t1.event).toBe("ORDER_FILLED" as any);
@@ -117,24 +121,24 @@ describe("Order Lifecycle", () => {
     mm.addMarket(createMarket());
     um.addUser(new User("a")); um.rampUser("a", 10000n);
     um.addUser(new User("b")); um.rampUser("b", 10000n);
-    engine.placeOrder(createOrder({ orderId: "a1", userId: "a", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "b1", userId: "b", side: "SHORT", qty: 10n, price: 100n }));
-    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 20n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "a1", userId: "a", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "b1", userId: "b", side: "SHORT", qty: 10n * Q, price: 100n }));
+    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 20n * Q, price: 100n }));
     expect(t1.event).toBe("ORDER_FILLED" as any);
   });
 
   it("multi-level fill sweeps across price levels (market order)", () => {
     const { engine } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "a1", userId: "maker", side: "SHORT", qty: 5n, price: 90n }));
-    engine.placeOrder(createOrder({ orderId: "b1", userId: "maker", side: "SHORT", qty: 5n, price: 80n }));
-    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 0n, type: "MARKET" }));
+    engine.placeOrder(createOrder({ orderId: "a1", userId: "maker", side: "SHORT", qty: 5n * Q, price: 90n }));
+    engine.placeOrder(createOrder({ orderId: "b1", userId: "maker", side: "SHORT", qty: 5n * Q, price: 80n }));
+    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 0n, type: "MARKET" }));
     expect(t1.event).not.toBe("ORDER_REJECTED" as any);
   });
 
   it("market order fills against available liquidity", () => {
     const { engine } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 0n, type: "MARKET" }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    const t1 = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 0n, type: "MARKET" }));
     expect(t1.event).not.toBe("ORDER_REJECTED" as any);
   });
 
@@ -157,19 +161,19 @@ describe("Position Lifecycle", () => {
 
   it("opening order creates position", () => {
     const { engine, userManager } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     const pos = userManager.getPosition("taker", "btc-usdt");
     expect(pos.success).toBe(true);
   });
 
   it("same-side fill increases position", () => {
     const { engine, userManager } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     const before = userManager.getPosition("taker", "btc-usdt");
-    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "SHORT", qty: 5n, price: 110n }));
-    engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "LONG", qty: 5n, price: 110n }));
+    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "SHORT", qty: 5n * Q, price: 110n }));
+    engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "LONG", qty: 5n * Q, price: 110n }));
     // Position should still be the same ID (increased, not new)
     const after = userManager.getPosition("taker", "btc-usdt");
     expect(after.success).toBe(true);
@@ -177,11 +181,11 @@ describe("Position Lifecycle", () => {
 
   it("opposite-side fill reduces position", () => {
     const { engine, userManager } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     // Sell half
-    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "LONG", qty: 5n, price: 105n }));
-    engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "SHORT", qty: 5n, price: 105n }));
+    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "LONG", qty: 5n * Q, price: 105n }));
+    engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "SHORT", qty: 5n * Q, price: 105n }));
     // Position should still exist (not fully closed)
     const after = userManager.getPosition("taker", "btc-usdt");
     expect(after.success).toBe(true);
@@ -189,10 +193,10 @@ describe("Position Lifecycle", () => {
 
   it("opposite-side order larger than position is capped to close-only quantity", () => {
     const { engine, userManager } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "LONG", qty: 15n, price: 120n }));
-    const res = engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "SHORT", qty: 15n, price: 120n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "LONG", qty: 15n * Q, price: 120n }));
+    const res = engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "SHORT", qty: 15n * Q, price: 120n }));
 
     expect(res.event).toBe("ORDER_FILLED");
     expect(userManager.getPosition("maker", "btc-usdt").success).toBe(false);
@@ -210,11 +214,11 @@ describe("Financial Integrity", () => {
     // @ts-ignore — access user ref
     const before = Engine.create().getLastEventId(); // just making sure taker exists
     // Buy low, sell high
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     const equityBefore = userManager.getUserEquity("taker");
-    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "LONG", qty: 10n, price: 120n }));
-    engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "SHORT", qty: 10n, price: 120n }));
+    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "LONG", qty: 10n * Q, price: 120n }));
+    engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "SHORT", qty: 10n * Q, price: 120n }));
     const equityAfter = userManager.getUserEquity("taker");
     expect(equityAfter.success).toBe(true);
   });
@@ -224,19 +228,19 @@ describe("Financial Integrity", () => {
     const user = (userManager as any).users.get("maker");
     const beforeLocked = user.collateral.locked;
     // Place a resting order on the book (no crossing)
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
     expect(user.collateral.locked).toBeGreaterThan(beforeLocked);
   });
 
   it("margin is released on position close at same price", () => {
     const { engine, userManager } = seededExchange();
     const user = (userManager as any).users.get("taker");
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     const afterLock = user.collateral.locked;
     // Close position at same price
-    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "LONG", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "SHORT", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m2", userId: "maker", side: "LONG", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t2", userId: "taker", side: "SHORT", qty: 10n * Q, price: 100n }));
     expect(user.collateral.locked).toBe(0n);
   });
 });
@@ -247,8 +251,8 @@ describe("GET_EQUITY", () => {
 
   it("includes unrealized PnL in equity calculation", () => {
     const { engine, userManager } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     const equity = userManager.getUserEquity("taker");
     expect(equity.success).toBe(true);
     if (equity.success && equity.data) {
@@ -280,8 +284,8 @@ describe("Event ID Monotonicity", () => {
 
   it("response includes eventId", () => {
     const { engine } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    const res = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    const res = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     expect(res.eventId).toBeDefined();
     expect(BigInt(res.eventId)).toBeGreaterThan(0n);
   });
@@ -295,7 +299,7 @@ describe("Liquidation Replay Guard", () => {
     const { engine } = seededExchange();
     engine.liquidationCounters.set("btc-usdt", 5n);
     const res = engine.placeOrder(createOrder({
-      orderId: "lq1", userId: "maker", side: "SHORT", qty: 10n, price: 100n,
+      orderId: "lq1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n,
       liquidationId: "lqOrder:btc-usdt:5",
     }));
     // Counter 5 ≤ stored 5 → reject
@@ -306,7 +310,7 @@ describe("Liquidation Replay Guard", () => {
     const { engine } = seededExchange();
     engine.liquidationCounters.set("btc-usdt", 5n);
     const res = engine.placeOrder(createOrder({
-      orderId: "lq1", userId: "maker", side: "SHORT", qty: 10n, price: 100n,
+      orderId: "lq1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n,
       liquidationId: "lqOrder:btc-usdt:6",
     }));
     expect(res.event).not.toBe("ORDER_REJECTED");
@@ -327,8 +331,8 @@ describe("Snapshot & Restore", () => {
 
   it("restore preserves eventId order", () => {
     const { engine } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     const before = engine.getLastEventId();
 
     const ss = engine.getSnapshot();
@@ -345,8 +349,8 @@ describe("Snapshot & Restore", () => {
 
   it("restore preserves orders and positions", () => {
     const { engine, userManager } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
 
     const posBefore = userManager.getPosition("taker", "btc-usdt");
     const ss = engine.getSnapshot();
@@ -381,7 +385,7 @@ describe("Snapshot & Restore", () => {
     um.addUser(new User("maker")); um.rampUser("maker", 10000n);
     um.addUser(new User("taker")); um.rampUser("taker", 10000n);
     const res = restored.placeOrder(createOrder({
-      orderId: "lq1", userId: "maker", side: "SHORT", qty: 10n, price: 100n,
+      orderId: "lq1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n,
       liquidationId: "lqOrder:btc-usdt:43",
     }));
     expect(res.event).not.toBe("ORDER_REJECTED");
@@ -412,8 +416,8 @@ describe("Exchange Global Balance", () => {
 
   it("exchangeMarketBalance is persisted in snapshot", () => {
     const { engine } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     const ss = engine.getSnapshot();
     const core = JSON.parse(JSON.parse(ss).coreData);
     expect(typeof core.exchangeMarketBalance).toBe("string");
@@ -426,16 +430,16 @@ describe("Market Order", () => {
 
   it("rejected when book is empty", () => {
     const { engine } = seededExchange();
-    const res = engine.placeOrder(createOrder({ userId: "maker", side: "LONG", qty: 10n, price: 0n, type: "MARKET" }));
+    const res = engine.placeOrder(createOrder({ userId: "maker", side: "LONG", qty: 10n * Q, price: 0n, type: "MARKET" }));
     expect(res.event).toBe("ORDER_REJECTED" as any);
   });
 
   it("partially fills when insufficient liquidity", () => {
     const { engine } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 5n, price: 100n }));
-    const res = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 0n, type: "MARKET" }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 5n * Q, price: 100n }));
+    const res = engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 0n, type: "MARKET" }));
     expect(res.event).toBe("ORDER_FILLED_PARTIALLY" as any);
-    expect((res.payload as { filled: string }).filled).toBe("5");
+    expect((res.payload as { filled: string }).filled).toBe((5n * Q).toString()); // 5 coins in base units
   });
 });
 
@@ -445,8 +449,8 @@ describe("Snapshot Checksum", () => {
 
   it("getSnapshot → createFromSnapshot roundtrip produces identical getSnapshot", () => {
     const { engine } = seededExchange();
-    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n, price: 100n }));
-    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "m1", userId: "maker", side: "SHORT", qty: 10n * Q, price: 100n }));
+    engine.placeOrder(createOrder({ orderId: "t1", userId: "taker", side: "LONG", qty: 10n * Q, price: 100n }));
     engine.liquidationCounters.set("btc-usdt", 7n);
 
     const ss1 = engine.getSnapshot();

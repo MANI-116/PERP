@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'bun:test';
 import { Engine, MarketManager, User, UserManager } from '@repo/engine-package';
-import { aMarket, anOrder, mmrPct, usd } from '../support';
+import { aMarket, anOrder, coins, mmrPct, usd } from '../support';
 
 function exchangeWithMmr(mmr: bigint) {
   Engine.reset();
@@ -21,7 +21,7 @@ function exchangeWithMmr(mmr: bigint) {
 
 function limitLong(engine: Engine, leverage: bigint) {
   return engine.placeOrder(
-    anOrder().by('trader').on('m').long().limit(usd('100')).qty(1n).leverage(leverage).build(),
+    anOrder().by('trader').on('m').long().limit(usd('100')).qty(coins('1')).leverage(leverage).build(),
   ) as { event: string; payload: { error?: string } };
 }
 
@@ -62,8 +62,8 @@ describe('Leverage cap', () => {
     const engine = exchangeWithMmr(mmrPct('5'));
     UserManager.create().addUser(new User('maker'));
     UserManager.create().rampUser('maker', usd('1000000'));
-    engine.placeOrder(anOrder().by('maker').on('m').short().limit(usd('100')).qty(5n).leverage(5n).build());
-    const res = engine.placeOrder(anOrder().by('trader').on('m').long().market().qty(1n).leverage(11n).build());
+    engine.placeOrder(anOrder().by('maker').on('m').short().limit(usd('100')).qty(coins('5')).leverage(5n).build());
+    const res = engine.placeOrder(anOrder().by('trader').on('m').long().market().qty(coins('1')).leverage(11n).build());
     expect(res.event).toBe('ORDER_REJECTED');
   });
 });

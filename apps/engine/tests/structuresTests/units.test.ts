@@ -4,10 +4,10 @@
  */
 import { describe, expect, it } from 'bun:test';
 import { Market, MarketManager, Position, User, UserManager } from '@repo/engine-package';
-import { PRICE_SCALE, MMR_SCALE } from '@repo/domain';
+import { PRICE_SCALE, MMR_SCALE, QTY_SCALE } from '@repo/domain';
 import { parseCreateOrderPayload } from '../../events/createOrder';
 import { rampUser } from '../../events/rampUser';
-import { usd } from '../support';
+import { coins, usd } from '../support';
 
 describe('Price unit: USD × 1e8', () => {
   it('should scale an API limit price of 100 USD to 100 × 1e8', () => {
@@ -21,8 +21,31 @@ describe('Price unit: USD × 1e8', () => {
     expect(parseCreateOrderPayload({ price: '0', qty: '1', leverage: '5' }).price).toBe(0n);
   });
 
-  it('should keep quantity as an unscaled integer of base units', () => {
-    expect(parseCreateOrderPayload({ price: '100', qty: '2', leverage: '10' }).qty).toBe(2n);
+});
+
+describe('Quantity unit: base units, coins × QTY_SCALE (1e8)', () => {
+  // Unit change (QTY_SCALE 1e8): this test used to pin qty "2" → 2n (unscaled whole coins).
+  // The API still sends coins, so "2" keeps its meaning of 2 coins, now held as 2 × 1e8 base units.
+  it('should scale an API qty of 2 coins to 2 × 1e8 base units', () => {
+    expect(QTY_SCALE).toBe(100_000_000n);
+    expect(parseCreateOrderPayload({ price: '100', qty: '2', leverage: '10' }).qty).toBe(200_000_000n);
+  });
+
+  it.each([
+    ['0.05', 5_000_000n],
+    ['0.00000001', 1n],
+    ['12.5', 1_250_000_000n],
+  ])('should scale an API qty of %s coins to %p base units', (qty, expected) => {
+    expect(parseCreateOrderPayload({ price: '100', qty, leverage: '10' }).qty).toBe(expected);
+  });
+
+  it.each(['0', '-1', '1e3', '0.000000001', 'abc'])('should refuse to convert qty %p', (qty) => {
+    expect(() => parseCreateOrderPayload({ price: '100', qty, leverage: '10' })).toThrow();
+  });
+
+  it('should leave notional in USD unchanged for a whole coin: 1 × 100 USD = 100 USD', () => {
+    // notional = price × qty / QTY_SCALE = 100e8 × 1e8 / 1e8
+    expect((usd('100') * coins('1')) / QTY_SCALE).toBe(usd('100'));
   });
 });
 
@@ -44,7 +67,7 @@ describe('Maintenance margin unit: per-mille', () => {
     // Lp = (E·q − IM) / (q·(1 − m)) = 90 / 0.995 = 90.4522613065… USD
     // = 9_045_226_130.65… units. With m read as 5 / 10_000 it would be 90.045 USD.
     expect(MMR_SCALE).toBe(1000n);
-    const p = new Position('u', 1n, usd('100'), 'LONG', 5n, usd('100'), usd('10'));
+    const p = new Position('u', coins('1'), usd('100'), 'LONG', 5n, usd('100'), usd('10'));
     const lp = Number(p.liquidationPrice) / 1e8;
     expect(lp).toBeGreaterThan(90.452);
     expect(lp).toBeLessThan(90.453);

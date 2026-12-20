@@ -1,4 +1,4 @@
-import type { CreateMarketRequest, CreateOrderRequest, CreateUserRequest, DeleteOrderRequest, GetDepthRequest, GetEquityRequest, GetOiRequest, GetPositionsRequest, PingRequest, RampUserRequest, RestoreSnapshotRequest } from "./request";
+import type { CreateMarketRequest, CreateOrderRequest, CreateOrderStreamRequest, CreateUserRequest, DeleteOrderRequest, GetDepthRequest, GetEquityRequest, GetOiRequest, GetPositionsRequest, PingRequest, RampUserRequest, RestoreSnapshotRequest } from "./request";
 import type { OrderFilledResponse, OrderFilledPartiallyResponse, OrderRejectedResponse, OrderAcceptedResponse, CreateUserResponse, CreateMarketResponse, RampUserResponse, DeleteOrderResponse, OpenPositionsResponse, GetEquityResponse, GetDepthResponse, GetOiResponse, SnapshotEvent, RestoreSnapshotResponse, PingResponse } from "./response";
 
 export type EngineEvent = "ORDER_FILLED_PARTIALLY"|"ORDER_FILLED"|"ORDER_ACCEPTED"|"ORDER_REJECTED";
@@ -43,7 +43,7 @@ interface EventResponseMap{
 
 
 interface EngineRequestMap{
-        "CREATE_ORDER":CreateOrderRequest,
+        "CREATE_ORDER":CreateOrderStreamRequest,
         "CREATE_USER":CreateUserRequest,
         "CREATE_MARKET":CreateMarketRequest,
         "RAMP_USER":RampUserRequest,

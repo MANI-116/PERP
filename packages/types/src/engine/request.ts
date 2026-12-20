@@ -42,6 +42,7 @@ export interface CreateOrderRequest{
     userId:string,
     side:OrderSide,
     leverage:bigint,
+    /** base units: coins × QTY_SCALE (1e8) */
     qty:bigint,
     price:bigint,
     orderId:string,
@@ -50,6 +51,12 @@ export interface CreateOrderRequest{
 
 /** Health round trip: the engine answers PING from its loop and changes nothing. */
 export interface PingRequest{}
+
+/**
+ * CREATE_ORDER as the backend puts it on the stream: qty is still the decimal coin string from
+ * the API ("0.05"); the engine converts it to base units with parseQty (apps/engine/events/createOrder.ts).
+ */
+export type CreateOrderStreamRequest = Omit<CreateOrderRequest, 'qty'> & { qty: string };
 
 export interface RestoreSnapshotRequest{
     snapshot:string,
@@ -63,6 +70,7 @@ export interface CreateOrderCommand{
     userId:string,
     side:OrderSide,
     leverage:string,
+    /** decimal coin string, at most 8 decimals ("0.05"); the engine converts it with parseQty */
     qty:string,
     price:string,
     orderId:string

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { User } from './user';
 import { MarketManager } from './marketManager';
 import type { TransmitPosition } from '@repo/types';
+import { notional } from '@repo/domain';
 
 const userMangerSnapshotSchema = z.array(z.string());
 
@@ -212,9 +213,12 @@ export class UserManager {
 }
 
 /**
- * B2a: leverage implied by the current margin, floor(entry × qty / initial margin).
- * After margin is added it reports the lower, effective figure. 0 when there is no margin.
+ * B2a: leverage implied by the current margin, notional / initial margin rounded to the nearest
+ * whole x (qty in base units, notional = entry × qty / QTY_SCALE). Margin is rounded up (M1), so
+ * floor would show 3x as 2x; nearest does not. After margin is added it reports the lower,
+ * effective figure. 0 when there is no margin.
  */
 export function effectiveLeverage(avgPrice: bigint, qty: bigint, initialMargin: bigint): bigint {
-  return initialMargin > 0n ? (avgPrice * qty) / initialMargin : 0n;
+  if (initialMargin <= 0n) return 0n;
+  return (2n * notional(avgPrice, qty) + initialMargin) / (2n * initialMargin);
 }

@@ -1,5 +1,6 @@
 import type { Side } from '../units';
-import { mmrPct, usd } from './units';
+import { QTY_SCALE } from '../units';
+import { coins, mmrPct, usd } from './units';
 
 /**
  * Builders return plain data (structurally compatible with @repo/types),
@@ -80,7 +81,7 @@ class PositionBuilder {
   private data: Omit<PositionData, 'initialMargin'> = {
     side: 'LONG',
     entry: usd('100'),
-    qty: 1n,
+    qty: coins('1'),
     mmr: mmrPct('0.5'),
     markPrice: usd('100'),
   };
@@ -103,6 +104,7 @@ class PositionBuilder {
     this.data.markPrice = price;
     return this;
   }
+  /** Base units; use `coins("0.05")`. */
   qty(qty: bigint) {
     this.data.qty = qty;
     return this;
@@ -122,7 +124,8 @@ class PositionBuilder {
   }
   build(): PositionData {
     // Test data only: margin rounds up so a built position is never under-margined.
-    const initialMargin = this.explicitMargin ?? ceilDiv(this.data.entry * this.data.qty, this.lev);
+    // qty is in base units, so notional = entry × qty / QTY_SCALE.
+    const initialMargin = this.explicitMargin ?? ceilDiv(this.data.entry * this.data.qty, QTY_SCALE * this.lev);
     return { ...this.data, initialMargin };
   }
 }
@@ -134,7 +137,7 @@ class OrderBuilder {
     marketId: 'btc',
     side: 'LONG',
     type: 'LIMIT',
-    qty: 1n,
+    qty: coins('1'),
     price: usd('100'),
     leverage: 10n,
   };

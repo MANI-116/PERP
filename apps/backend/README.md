@@ -25,4 +25,17 @@ Set CORS origins explicitly in a deployment environment. Use HTTPS, secure/HTTP-
 
 ## API contracts
 
-See the root README for endpoint inventory and example order payloads. Query endpoints read either live engine state (equity, positions, depth) or PostgreSQL projections (orders, fills, markets); these views can be temporarily asynchronous relative to one another.
+See the root README for endpoint inventory and example order payloads.
+
+### Units
+
+| Field | Request | Response |
+|---|---|---|
+| `qty` (orders) | decimal **coin** string, `> 0`, at most 8 decimals: `"0.05"`, `"1"`, `"0.00000001"`. Rejected: more decimals, `"0"`, negatives, exponents (`"1e3"`), spaces, numbers instead of strings | — |
+| `qty`, `filled` (orders, `GET /orders`), `qty` (fills, `GET /fills`), `qty` (positions), `qtyTransfered` (fills in order events), depth sizes (`GET /depth`), `openInterest`, candle and ticker `volume`/`volume24h` | — | **base-unit integer string**: coins × `QTY_SCALE` (1e8). `"5000000"` is 0.05 coin |
+| prices (`price`, `avgPrice`, `liquidationPrice`, `markPrice`, candles) | `price`: whole USD | USD × 1e8 integer string |
+| money (`initialMargin`, `unrealizedPnL`, `equity`, `available`, `locked`, fees) | onramp `credit`: whole USD | USD × 1e8 integer string |
+
+`QTY_SCALE`, `parseQty` and `formatQty` live in `@repo/domain` (`packages/domain/src/qty.ts`). The smallest order is
+`minQty(market)`, one base unit (0.00000001 coin) for now. `POST /order` keeps `qty` as the validated coin string and
+the engine converts it exactly (no floating point anywhere). Query endpoints read either live engine state (equity, positions, depth) or PostgreSQL projections (orders, fills, markets); these views can be temporarily asynchronous relative to one another.

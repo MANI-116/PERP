@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'bun:test';
 import { Engine, MarketManager, User, UserManager } from '@repo/engine-package';
-import { aMarket, anOrder, usd } from '../support';
+import { aMarket, anOrder, coins, usd } from '../support';
 
 function exchange() {
   Engine.reset();
@@ -49,28 +49,28 @@ function takerPosition(users: UserManager) {
 describe('Market order price protection', () => {
   it('should fill only up to the protected price and leave deeper levels on the book', () => {
     const { engine, users, markets } = exchange();
-    ask(engine, 'a80', 5n, usd('80'));
-    ask(engine, 'a90', 5n, usd('90'));
+    ask(engine, 'a80', coins('5'), usd('80'));
+    ask(engine, 'a90', coins('5'), usd('90'));
 
     // Protection = 80 + 80 × 5% = 84, so the 90 level is out of reach.
-    const res = marketBuy(engine, 10n);
+    const res = marketBuy(engine, coins('10'));
 
     expect(res.event).toBe('ORDER_FILLED_PARTIALLY' as never);
-    expect(takerPosition(users)?.qty).toBe('5');
+    expect(takerPosition(users)?.qty).toBe(coins('5').toString()); // base units
     expect(takerPosition(users)?.avgPrice).toBe(usd('80').toString());
-    expect(markets.getMarket('btc')!.orderbook.asks.get(usd('90'))?.totalQty).toBe(5n);
+    expect(markets.getMarket('btc')!.orderbook.asks.get(usd('90'))?.totalQty).toBe(coins('5'));
   });
 
   it('should sweep several levels inside the protected price at the weighted average entry', () => {
     const { engine, users } = exchange();
-    ask(engine, 'a80', 5n, usd('80'));
-    ask(engine, 'a82', 5n, usd('82'));
+    ask(engine, 'a80', coins('5'), usd('80'));
+    ask(engine, 'a82', coins('5'), usd('82'));
 
     // Both levels are ≤ 84. Entry = (5 × 80 + 5 × 82) / 10 = 81.
-    const res = marketBuy(engine, 10n);
+    const res = marketBuy(engine, coins('10'));
 
     expect(res.event).toBe('ORDER_FILLED' as never);
-    expect(takerPosition(users)?.qty).toBe('10');
+    expect(takerPosition(users)?.qty).toBe(coins('10').toString()); // base units
     expect(takerPosition(users)?.avgPrice).toBe(usd('81').toString());
   });
 });
@@ -78,19 +78,19 @@ describe('Market order price protection', () => {
 describe('Market order is immediate-or-cancel', () => {
   it('should leave nothing locked after a partial fill', () => {
     const { engine, users } = exchange();
-    ask(engine, 'a80', 5n, usd('80'));
-    ask(engine, 'a90', 5n, usd('90'));
+    ask(engine, 'a80', coins('5'), usd('80'));
+    ask(engine, 'a90', coins('5'), usd('90'));
 
-    marketBuy(engine, 10n);
+    marketBuy(engine, coins('10'));
 
     expect(lockedOf(users, 'taker')).toBe(0n);
   });
 
   it('should leave nothing locked after a full fill', () => {
     const { engine, users } = exchange();
-    ask(engine, 'a80', 10n, usd('80'));
+    ask(engine, 'a80', coins('10'), usd('80'));
 
-    marketBuy(engine, 10n);
+    marketBuy(engine, coins('10'));
 
     expect(lockedOf(users, 'taker')).toBe(0n);
   });

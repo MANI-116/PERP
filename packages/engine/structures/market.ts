@@ -1,6 +1,7 @@
 import { Node } from './dll';
 import { PriceLevelObject } from './priceLevelData';
-import { Position } from './position';
+import { Position, type Reduction } from './position';
+import { closeBasis, fee, notional, realizedPnl } from '@repo/domain';
 import { BidTree } from './bidstree';
 import { AskTree } from './askstree';
 import { OrderBook } from './orderbook';
@@ -154,11 +155,10 @@ export class Market {
     return newMarket;
   }
 
+  /** F1/F2: fee on a notional (USD × 1e8, already price × qty / QTY_SCALE), rounded up. */
   calculatetax(notionalAmount: bigint, type: 'taker' | 'maker') {
-    let taxRate = type === 'taker' ? this.takerRate : this.makerRate;
-    const tax = (notionalAmount * taxRate) / this.taxationScale;
-    console.log(`notional amount-${notionalAmount} ,taxRate-${taxRate}, scale:${this.taxationScale}, finalTax:${tax}`)
-    return tax;
+    const taxRate = type === 'taker' ? this.takerRate : this.makerRate;
+    return fee(notionalAmount, taxRate, this.taxationScale);
   }
 
   getBuyEstimate(slippage:bigint,slippageScale:bigint){
@@ -187,6 +187,7 @@ export class Market {
 
   }
   
+  /** Volume-weighted price for `qty` base units: Σ(q·p) / Σq is unit-free, so no QTY_SCALE here. */
   calculateEstimatedPrice(qty: bigint, side: OrderSide) {
     let filled = 0n
 
@@ -271,7 +272,7 @@ export class Market {
   }
 
   /**
-   * Open interest for this market, in contracts.
+   * Open interest for this market, in base units (coins × QTY_SCALE).
    *
    * `positionsRef` holds every live position for the market, so
    * summing the open long positions yields the total open
@@ -328,15 +329,17 @@ export class Market {
     if (position.qty < qty) {
       return { success: false, message: 'cannot fill the postion , had less qty' };
     }
-    const direction = position.side === 'SHORT' ? -1n : 1n;
-    const realizedPnL = (price - position.avgPrice) * qty * direction;
-    const releasedMargin = (position.initialMargin * qty) / position.qty;
+    // P2: exit notional − released basis (rounded against the trader); margin released pro rata, rounded down.
+    const releasedBasis = closeBasis({ side: position.side, basis: position.costBasis, qty: position.qty, closeQty: qty });
+    const realizedPnL = realizedPnl({ side: position.side, basis: releasedBasis, exitNotional: notional(price, qty) });
+    const releasedMargin = qty === position.qty ? position.initialMargin : (position.initialMargin * qty) / position.qty;
     const settlementAmount = releasedMargin + realizedPnL;
 
     if (settlementAmount < 0) {
       return { success: false, error: 'liquidate_position', settlementAmountWithoutTax: settlementAmount };
     }
     position.initialMargin -= releasedMargin;
+    position.costBasis -= releasedBasis;
     position.qty -= qty;
     if (position.qty === 0n) {
       position.state = 'CLOSED';
@@ -345,55 +348,40 @@ export class Market {
     return { success: true, message: 'updated positons', settlementAmount };
   }
 
-  updatePositions(orderId:string,reservedClosedQty:bigint,positionId: string, side: OrderSide, userId: string, price: bigint, leverage: bigint, qty: bigint) {
-    /**
-     * we have the existing position, but the order either to settle or take more
-     *
-     */
-    // const response = { isNewPosition:false, positionId:"",initialMargin:0n}
-    const positionNode = this.positionsRef.get(positionId);
-    if (!positionNode) return { error: ' postion not found', success: false };
-    let position = positionNode.value;
-
-    const presentSide = side;
-    if (position.side === presentSide) {
-      const oldLp = position.liquidationPrice;
-      position.addFill(price, qty, leverage, position.side,orderId,reservedClosedQty);
-      const newLp = position.liquidationPrice;
-      if (oldLp != newLp) {
-        //remove the position from old lp
-        side === 'SHORT' ? this.removeShort(position, oldLp) : this.removeLong(position, oldLp);
-        //add positon to new lp
-        side === 'SHORT' ? this.addShort(position) : this.addLong(position);
-      }
-    } else {
-      //settle the contract for quantity qty
-      //need to settle the unrealizedPnL
-      if (qty > position.qty) {
-        const oldSide = position.side;
-        const oldLp = position.liquidationPrice;
-        position.addFill(price, qty, leverage, side,orderId,reservedClosedQty);
-
-        //remove the position from lp map
-        oldSide === 'SHORT' ? this.removeShort(position, oldLp) : this.removeLong(position, oldLp);
-
-        //new position is created in matchedOrder Execution
-        
-      } else {
-        //settle the position
-        const oldSide = position.side;
-        const oldLp = position.liquidationPrice;
-        position.addFill(price, qty, leverage, side,orderId,reservedClosedQty);
-
-        oldSide === 'SHORT' ? this.removeShort(position, oldLp) : this.removeLong(position, oldLp);
-        if (position.state != 'CLOSED') {
-          position.side === 'SHORT' ? this.addShort(position) : this.addLong(position);
-        }
-      }
+  /**
+   * Run a mutation on a position and keep the liquidation index right: take it out at its old
+   * side and Lp, mutate, and put it back at the new ones unless it closed.
+   */
+  private reindex<T>(position: Position, mutate: () => T): T {
+    const oldLp = position.liquidationPrice;
+    position.side === 'SHORT' ? this.removeShort(position, oldLp) : this.removeLong(position, oldLp);
+    const result = mutate();
+    if (position.state !== 'CLOSED') {
+      position.side === 'SHORT' ? this.addShort(position) : this.addLong(position);
     }
+    return result;
   }
 
+  /** Same-side fill: `qty` base units costing `fillNotional`, funded with `margin`. */
+  increasePosition(positionId: string, qty: bigint, fillNotional: bigint, margin: bigint) {
+    const node = this.positionsRef.get(positionId);
+    if (!node) throw new Error(`[critical] position not found - ${positionId}`);
+    this.reindex(node.value, () => node.value.increase(qty, fillNotional, margin));
+  }
 
+  /** Opposite-side fill of `qty ≤ position.qty` base units by `orderId`. */
+  reducePosition(positionId: string, orderId: string, qty: bigint): Reduction {
+    const node = this.positionsRef.get(positionId);
+    if (!node) throw new Error(`[critical] position not found - ${positionId}`);
+    return this.reindex(node.value, () => node.value.reduce(qty, orderId));
+  }
+
+  updatePositions(orderId:string,reservedClosedQty:bigint,positionId: string, side: OrderSide, userId: string, price: bigint, leverage: bigint, qty: bigint) {
+    const positionNode = this.positionsRef.get(positionId);
+    if (!positionNode) return { error: ' postion not found', success: false };
+    const position = positionNode.value;
+    return this.reindex(position, () => position.addFill(price, qty, leverage, side, orderId, reservedClosedQty));
+  }
 
   addLong(position: Position) {
     const liquidationPrice = position.liquidationPrice;
@@ -410,7 +398,8 @@ export class Market {
     } else {
       //-->then added it to the list add postion reference to positionrefmap
       positionRef = new Node<Position>(position);
-      levelData.list.addNode(positionRef);
+      // Through the level, so its totalQty and length stay right for snapshot recovery.
+      levelData.addNode(positionRef);
     }
     //add the reference to the map
     this.positionsRef.set(positionRef.value.id, positionRef);
@@ -432,7 +421,8 @@ export class Market {
     } else {
       //-->then added it to the list add postion reference to positionrefmap
       positionRef = new Node<Position>(position);
-      levelData.list.addNode(positionRef);
+      // Through the level, so its totalQty and length stay right for snapshot recovery.
+      levelData.addNode(positionRef);
     }
     //add the reference to the map
     this.positionsRef.set(positionRef.value.id, positionRef);
@@ -452,7 +442,7 @@ export class Market {
     if (posRef === undefined) {
       return { success: false, message: 'no position found' };
     }
-    const response = level.list.removeNode(posRef);
+    const response = level.removeNode(posRef);
     if (!response.success) {
       //single order ,need to remove the whole level and levelprice in the shorts tree
       console.log('removing level and the pprice in tree');
@@ -477,7 +467,7 @@ export class Market {
     if (posRef === undefined) {
       return { success: false, message: 'no position found' };
     }
-    const response = level.list.removeNode(posRef);
+    const response = level.removeNode(posRef);
     if (!response.success) {
       //single order ,need to remove the whole level and levelprice in the longs tree
       console.log('removing level and the pprice in tree');
@@ -496,17 +486,21 @@ export class Market {
     return this.longsTree.addPrice(price);
   }
 
+  /** Take `amount` out of a position's margin (fees). Its liquidation price moves, so reindex it. */
   cutInitialMargin(positionId: string, amount: bigint) {
     const position = this.positionsRef.get(positionId);
     if (!position) throw new Error(`[critical] position not found - ${positionId}`);
-    const beforeMargin = position.value.initialMargin;
-    const response = position.value.reduceMargin(amount);
-    console.log(`position:${positionId}: margin before:${beforeMargin} - afterCut:${position.value.initialMargin}`)
-    return response;
+    const p = position.value;
+    return this.reindex(p, () => {
+      const response = p.reduceMargin(amount);
+      if (response.success) p.setLiquidationPrice();
+      return response;
+    });
   }
 
-  createPosition(userId: string, qty: bigint, price: bigint, side: OrderSide, initialMargin: bigint) {
-    const position = new Position(userId, qty, price, side, this.mmr, this.markPrice, initialMargin);
+  /** `qty` in base units; `costBasis` defaults to notional(price, qty). */
+  createPosition(userId: string, qty: bigint, price: bigint, side: OrderSide, initialMargin: bigint, costBasis?: bigint) {
+    const position = new Position(userId, qty, price, side, this.mmr, this.markPrice, initialMargin, costBasis);
 
     //add position
     side === 'SHORT' ? this.addShort(position) : this.addLong(position);

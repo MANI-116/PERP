@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { usd, mmrPct, feeRatePct } from './units';
+import { coins, usd, mmrPct, feeRatePct } from './units';
 
 describe('usd()', () => {
   it.each([
@@ -48,5 +48,20 @@ describe('feeRatePct()', () => {
 
   it('should reject a rate the scale cannot represent', () => {
     expect(() => feeRatePct('0.005', 100n)).toThrow();
+  });
+});
+
+describe('coins()', () => {
+  it.each([
+    // coins          → base units (coins × 1e8)
+    ['1', 100_000_000n],
+    ['0.05', 5_000_000n],
+    ['0.00000001', 1n], // one base unit
+  ])('should convert %s coins to %p base units', (value, expected) => {
+    expect(coins(value)).toBe(expected);
+  });
+
+  it('should reject more precision than a base unit', () => {
+    expect(() => coins('0.000000001')).toThrow();
   });
 });

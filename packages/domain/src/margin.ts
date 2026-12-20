@@ -1,14 +1,14 @@
 import { ceilDiv } from './math';
-import { MMR_SCALE } from './units';
+import { MMR_SCALE, QTY_SCALE } from './units';
 
 /** Hard product cap on leverage, whatever the market's maintenance margin. */
 export const LEVERAGE_CAP = 50n;
 export const MIN_LEVERAGE = 1n;
 
-/** M1: margin to open `qty` at `entry` with `leverage`, rounded up. */
+/** M1: margin to open `qty` base units at `entry` with `leverage`: E·q / (QTY_SCALE·L), rounded up. */
 export function initialMargin({ entry, qty, leverage }: { entry: bigint; qty: bigint; leverage: bigint }): bigint {
   if (leverage < MIN_LEVERAGE) throw new Error('initialMargin: leverage must be at least 1');
-  return ceilDiv(entry * qty, leverage);
+  return ceilDiv(entry * qty, QTY_SCALE * leverage);
 }
 
 /**
@@ -23,7 +23,7 @@ export function maxLeverage(mmr: bigint): bigint {
   return byMargin < LEVERAGE_CAP ? byMargin : LEVERAGE_CAP;
 }
 
-/** L5: a position opened with this margin is not liquidatable at birth (IM > m·E·q). */
+/** L5: a position opened with this margin is not liquidatable at birth (IM > m·E·q / QTY_SCALE). */
 export function isSolventAtOpen({
   entry,
   qty,
@@ -35,5 +35,5 @@ export function isSolventAtOpen({
   initialMargin: bigint;
   mmr: bigint;
 }): boolean {
-  return im * MMR_SCALE > mmr * entry * qty;
+  return im * MMR_SCALE * QTY_SCALE > mmr * entry * qty;
 }

@@ -1,4 +1,5 @@
 import { OrderBook, Position, PriceLevelObject, Node } from "@repo/engine-package";
+import { notional } from "@repo/domain";
 
 /**
  * snapshot of all positions ===> apply funding rate per position and create new map for longs and shorts and pass it to the original positions
@@ -34,10 +35,12 @@ function applyFundingRate(
   shorts: Map<bigint, PriceLevelObject<Position>>,
   longs: Map<bigint, PriceLevelObject<Position>>,
 ) {
+  // Notional = avgPrice × qty / QTY_SCALE (qty in base units). Not wired into the engine yet (C2 open).
+  const positionNotional = notional(position.avgPrice, position.qty);
   position.initialMargin +=
     position.side === "SHORT"
-      ? (position.qty * position.avgPrice * rate * direction) / 1000n
-      : (position.qty * position.avgPrice * rate * direction * -1n) / 1000n;
+      ? (positionNotional * rate * direction) / 1000n
+      : (positionNotional * rate * direction * -1n) / 1000n;
   position.setLiquidationPrice();
 
   const newLp = position.liquidationPrice;
