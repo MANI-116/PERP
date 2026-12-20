@@ -46,14 +46,15 @@ export function createDemoSignin() {
     let userId: string | null = null;
     try {
       const user = await prisma.user.create({ data: { username, name: DEMO_NAME, password }, select: { userId: true } });
-      userId = user.userId;
+      const id: string = user.userId;
+      userId = id;
 
-      const created = (await responseManager.putRequest({ type: 'CREATE_USER', payload: { userId } })) as EngineReply;
+      const created = (await responseManager.putRequest({ type: 'CREATE_USER', payload: { userId: id } })) as EngineReply;
       if (!created?.success) throw new Error(`engine refused the user: ${created?.error ?? 'no answer'}`);
 
       const credited = (await responseManager.putRequest({
         type: 'RAMP_USER',
-        payload: { userId, credit: DEMO_CREDIT_USDC },
+        payload: { userId: id, credit: DEMO_CREDIT_USDC },
       })) as EngineReply;
       if (!credited?.success) throw new Error(`credit failed: ${credited?.message ?? 'no answer'}`);
     } catch (error) {
