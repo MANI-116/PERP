@@ -26,7 +26,7 @@ Open bugs and pending decisions found while testing: [`known-issues.md`](known-i
 
 ---
 
-## 2. Units (verified, pinned by `apps/engine/tests/structuresTests/units.test.ts`)
+## 2. Units (verified, pinned by `apps/engine/tests/structuresTests/units.test.ts` and `packages/domain/src/qty.test.ts`)
 
 Constants live in `@repo/domain` (`PRICE_SCALE`, `QTY_SCALE`, `MMR_SCALE`).
 
@@ -220,6 +220,15 @@ After the fix: `apps/engine` **226 pass, 0 fail**, with 10 new tests in
 After step 0 was merged (`e83ec34`): `packages/domain` 67, `apps/engine` 256, `apps/backend` 17 and
 `apps/frontend/perpx-frontend` 136, all passing with 0 failures.
 
+After fractional quantities (QTY_SCALE 1e8, 2026-12-20): `packages/domain` **143**, `apps/engine` **290**,
+`apps/backend` **33**, all passing. New: `qty.test.ts`, `scenarios/fractional-qty.test.ts`,
+`scenarios/conservation.property.test.ts` (C1 after every order over 40 seeded runs of 60 random orders),
+`structuresTests/snapshot-migration.test.ts`.
+
+Unit-agnostic tests were left as they were: `orderbook`, `askTree`, `bidTree`, `dll`, `priceLevelObject`,
+`market_order`, `market` and `marketManager` only count quantities (matching, levels, open interest) and never
+turn them into money, so their small integers are still valid base-unit quantities.
+
 ---
 
 ## 7. Test corrections log
@@ -227,3 +236,12 @@ After step 0 was merged (`e83ec34`): `packages/domain` 67, `apps/engine` 256, `a
 | Date | Test | Why the test was wrong (domain reasoning) | Reviewed by |
 |---|---|---|---|
 | 2026-12-20 | `integration.test.ts` › `GET_CLOSED_POSITIONS` › "returns empty for user with no closed positions" (**removed**) | Not wrong, but obsolete: the feature was removed. The engine deletes positions when they close, so `getClosedPositions` could only ever return open positions (it ignored its `'CLOSED'` argument). The product owner decided there is no closed-position history (only open/closed orders), so the route, handler, engine event, `UserManager.getClosedPositions` and this test were removed together. No assertion was weakened to make code pass. | orchestrator, 2026-12-21: approved |
+| 2026-12-20 | `apps/engine/tests/structuresTests/units.test.ts` › "should keep quantity as an unscaled integer of base units" → "should scale an API qty of 2 coins to 2 × 1e8 base units" | Old: `qty "2"` → `2n`. New: `"2"` → `200_000_000n`, plus fractional and rejection cases. The API string keeps its meaning (2 coins); only the internal unit changed. Also `Position(…, 1n, …)` → `coins('1')` in the mmr test. Unit change: qty base units (QTY_SCALE 1e8), approved by the user 2026-12-20. | orchestrator (unit change approved by the user 2026-12-20) |
+| 2026-12-20 | `packages/domain/src/margin.test.ts`, `liquidation.test.ts`, `pnl-fees.test.ts` | Every `qty` literal `Nn` → `coins('N')`; expected USD values unchanged (same economic meaning). Unit change: qty base units (QTY_SCALE 1e8), approved by the user 2026-12-20. | orchestrator (unit change approved by the user 2026-12-20) |
+| 2026-12-20 | `packages/domain/src/liquidation.property.test.ts` | qty range `1…1000` → `1…1000·QTY_SCALE` base units; the exact surplus is scaled by `QTY_SCALE` (`(IM·S + s·(P−E)·q)·M − m·P·q`); the L3 margin step `2·q` → `2·ceil(q/S)`, the smallest step that still moves the exact Lp by more than one price unit. Unit change: qty base units (QTY_SCALE 1e8), approved by the user 2026-12-20. | orchestrator (unit change approved by the user 2026-12-20) |
+| 2026-12-20 | `packages/domain/src/testing/builders.ts` and `builders.test.ts` | Builders default to `coins('1')` and derive margin as `ceil(E·q/(S·L))`; builder tests use `coins()` and expect `3 coins = 300_000_000n`. Unit change: qty base units (QTY_SCALE 1e8), approved by the user 2026-12-20. | orchestrator (unit change approved by the user 2026-12-20) |
+| 2026-12-20 | `apps/engine/tests/structuresTests/engine.test.ts`, `apps/engine/tests/integration.test.ts` | `qty: Nn` → `qty: Nn * QTY_SCALE` everywhere (60 + 58 sites); the one quantity assertion `filled "5"` → `"500000000"`. All money expectations unchanged. Unit change: qty base units (QTY_SCALE 1e8), approved by the user 2026-12-20. | orchestrator (unit change approved by the user 2026-12-20) |
+| 2026-12-20 | `apps/engine/tests/structuresTests/position.test.ts` | Quantity arguments and `.qty` assertions × `QTY_SCALE`. The "margin per qty" ratio checks now compare margin per **coin** (`IM·S/qty`): per base unit both sides truncate to 0, which would make the test vacuous. Unit change: qty base units (QTY_SCALE 1e8), approved by the user 2026-12-20. | orchestrator (unit change approved by the user 2026-12-20) |
+| 2026-12-20 | `position.recovery.test.ts`, `position.liquidation.test.ts`, `support/support.test.ts` | Quantities through `coins()`; the L7 property draws qty over `1…100·QTY_SCALE`. Unit change: qty base units (QTY_SCALE 1e8), approved by the user 2026-12-20. | orchestrator (unit change approved by the user 2026-12-20) |
+| 2026-12-20 | `scenarios/cancel-order.test.ts`, `market-order-protection.test.ts`, `leverage-cap.test.ts`, `open-positions-payload.test.ts` | Order sizes through `coins()`; depth, reservations and the positions payload are asserted in base units (`'5'` → `coins('5').toString()`, `'2'` → `'200000000'`). Unit change: qty base units (QTY_SCALE 1e8), approved by the user 2026-12-20. | orchestrator (unit change approved by the user 2026-12-20) |
+| 2026-12-20 | `scenarios/open-positions-payload.test.ts` › effective leverage, 100 × 1 at 3x | Expected value unchanged (`'3'`); the reasoning changed. The engine now rounds initial margin **up** (M1, as the domain always specified; it used to truncate), so IM = 33.33333334 and `floor(100 / 33.33333334) = 2` would show a 3x position as 2x. `effectiveLeverage` now rounds to the nearest whole x. Not a unit change: a consequence of applying M1 in the engine. | orchestrator (unit change approved by the user 2026-12-20) |

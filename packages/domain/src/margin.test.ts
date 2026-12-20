@@ -70,7 +70,12 @@ describe('isSolventAtOpen (L5): IM must exceed m·E·q / QTY_SCALE', () => {
     // 0.05 coin: IM% is still 1 / lev, so 19x is solvent and 20x is not at m = 5%.
     const q = coins('0.05');
     const at = (lev: bigint) =>
-      isSolventAtOpen({ entry, qty: q, initialMargin: initialMargin({ entry, qty: q, leverage: lev }), mmr: mmrPct('5') });
+      isSolventAtOpen({
+        entry,
+        qty: q,
+        initialMargin: initialMargin({ entry, qty: q, leverage: lev }),
+        mmr: mmrPct('5'),
+      });
     expect(at(19n)).toBe(true);
     expect(at(20n)).toBe(false);
   });

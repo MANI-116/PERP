@@ -165,6 +165,11 @@ async function processTrade(message: EngineResponse) {
   }
 }
 
+/**
+ * @param price    engine units, USD × 1e8
+ * @param quantity base units (coins × QTY_SCALE, 1e8), straight from the engine's qtyTransfered.
+ *                 Candle `volume` is therefore a base-unit sum: divide by 1e8 for coins.
+ */
 async function applyTradeToCandles(
   marketId: string,
   price: number,

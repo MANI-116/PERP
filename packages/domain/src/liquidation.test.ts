@@ -41,7 +41,13 @@ describe('liquidationPrice worked examples (L1, R)', () => {
       // Lp = E·(1 − s/L) / (1 − s·m) once IM = E·q/(S·L): q cancels. Both IMs divide exactly here.
       const entry = usd('98000');
       const lp = (qty: bigint) =>
-        liquidationPrice({ side, entry, qty, initialMargin: initialMargin({ entry, qty, leverage: 10n }), mmr: mmrPct('0.5') });
+        liquidationPrice({
+          side,
+          entry,
+          qty,
+          initialMargin: initialMargin({ entry, qty, leverage: 10n }),
+          mmr: mmrPct('0.5'),
+        });
       expect(lp(coins('0.05'))).toBe(lp(coins('1')));
       // Whole coin by hand, long: (98,000 − 9,800) / 0.995 = 88,643.216080402… → ceil (as above)
       if (side === 'LONG') expect(lp(coins('1'))).toBe(8_864_321_608_041n);

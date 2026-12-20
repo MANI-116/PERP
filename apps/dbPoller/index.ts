@@ -181,6 +181,10 @@ async function storeSnapshot(message: EngineResponse) {
     }
 }
 
+/**
+ * Projects engine order events into Postgres. Engine payloads already carry qty, filled and
+ * qtyTransfered as base-unit integer strings (coins × QTY_SCALE, 1e8), so they are stored as is.
+ */
 async function updateOrder(orderDetails:EngineResponse){
     try {
     if(orderDetails.event === "ORDER_ACCEPTED"){

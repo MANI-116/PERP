@@ -24,13 +24,6 @@ Units and test rules: [testing-strategy.md](testing-strategy.md).
   - Convert the DB mark price from `market.scale` to `PRICE_SCALE` on bootstrap.
   - Add a scenario test: a mark update across `Lp` liquidates the position (invariant L6).
 
-### 2. The smallest order is one whole coin
-
-- **Where:** `orderSchema` (backend) and `parseCreateOrderPayload` (engine). Quantity is an unscaled integer.
-- **Why it matters:** the smallest BTC order is 1 BTC. The design's order card ("You put in 500 USDC") cannot work.
-- **Decision needed:** a per-market quantity step, for example 0.0001 BTC or 0.001 ETH, with `qty` stored as integer steps.
-  This changes how orders, positions and snapshots are stored, so it needs a migration for existing data.
-
 ### 3. Fee and maintenance-margin rates use mismatched units
 
 - **Where:** `scripts/reset-prod-demo.ts` (the seed), the `apps/engine/events/createMarket.ts` defaults, `Position.MMR_SCALE = 1000`,
@@ -58,6 +51,15 @@ Units and test rules: [testing-strategy.md](testing-strategy.md).
 
 ## Behaviour changes to be aware of
 
+- **Quantities are base units (coins × 1e8).** `POST /order` takes `qty` as a decimal coin string (`"0.05"`);
+  every response (positions, orders, fills, depth, open interest, candle and ticker volume) returns qty as a
+  base-unit integer string. Engine snapshots are schema v2. Run `bun --bun prisma migrate deploy` in `packages/db`
+  once to convert stored rows.
+- **Realized PnL uses a cost basis.** A fill moves one rounded notional between the two sides, and a partial
+  close releases cost basis rounded against the trader, so money is conserved exactly. Closing fees now come out
+  of the settlement instead of the remaining margin.
+- **`effectiveLeverage` rounds to the nearest whole x** (margin is rounded up, so floor showed 3x as 2x).
+
 - **Market orders are immediate-or-cancel with 5% price protection.** They never fill beyond best price + 5%, and any unfilled
   part is cancelled, which releases its margin. Previously they could sweep the whole book (and crash on the margin check),
   and an unfilled part stayed locked forever.
@@ -68,6 +70,13 @@ Units and test rules: [testing-strategy.md](testing-strategy.md).
 ---
 
 ## Smaller items
+
+- **Fractional quantity follow-ups.** The legacy `components/OrderrForm.tsx` still floors the typed quantity (frontend,
+  owned by the frontend work). `apps/engine/fundingRate.ts` is scaled but still not wired into the engine (C2 is open).
+  The manual scripts `apps/engine/tests/scenarios/scenario-01…14.ts` (not run by `bun test`) still pass raw integers,
+  which now mean base units. A resting order whose margin lock is a few units short after rounding (or a close order
+  whose fill re-opens because the position shrank under it) is now funded from the user's available balance instead
+  of throwing `locked balance logic got skewed`; it still throws if the balance cannot cover it.
 
 - **Type errors left as they were:** `apps/engine` has 19 distinct TypeScript errors, `apps/backend` 2 and `packages/engine` 1.
   None were introduced by step 0, and the backend dropped from 24.
@@ -88,3 +97,5 @@ Units and test rules: [testing-strategy.md](testing-strategy.md).
 | No leverage cap; positions could be opened already liquidatable | `ab2f08a` |
 | Positions had no market id; the closed-positions endpoint returned open positions | `9cb4b66` |
 | Logout could not clear the httpOnly session cookie | `6f14e58` |
+| 2. The smallest order was one whole coin. Quantity is now base units (`QTY_SCALE` = 1e8); the API takes a decimal coin string (≤ 8 decimals); the minimum is `minQty(market)` = 1 base unit. Needs migration `20261220000000_qty_base_units` run once; v1 engine snapshots convert on load | `cdbc6e0`…`d174252` (branch of this change) |
+| Money leaks found by the new C1 property: closing fees were cut from margin that was then paid back in full; a failed fee cut was added to the exchange twice; the flip path cut the wrong fee; fee cuts did not move a position in the liquidation index | `98c15c6` |
