@@ -49,6 +49,12 @@ export interface CreateOrderRequest{
     liquidationId?:string
 }
 
+/**
+ * CREATE_ORDER as the backend puts it on the stream: qty is still the decimal coin string from
+ * the API ("0.05"); the engine converts it to base units with parseQty (apps/engine/events/createOrder.ts).
+ */
+export type CreateOrderStreamRequest = Omit<CreateOrderRequest, 'qty'> & { qty: string };
+
 export interface RestoreSnapshotRequest{
     snapshot:string,
     lastEventId:string,

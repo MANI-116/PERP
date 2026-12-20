@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LEVERAGE_CAP, MIN_LEVERAGE } from '@repo/domain';
+import { isValidQty, LEVERAGE_CAP, MIN_LEVERAGE, QTY_DECIMALS } from '@repo/domain';
 
 export const TypeSchema = z.enum(['LIMIT', 'MARKET']);
 export const SideSchema = z.enum(['SHORT', 'LONG']);
@@ -38,10 +38,11 @@ export const CreateOrderSchema = z.object({
     .refine((l) => l >= MIN_LEVERAGE && l <= LEVERAGE_CAP, {
       message: `leverage must be between ${MIN_LEVERAGE}x and ${LEVERAGE_CAP}x`,
     }),
-  qty: z
-    .string()
-    .regex(/^\d+$/)
-    .transform((q) => BigInt(q)),
+  // Decimal coin string ("0.05"), at most 8 decimals, > 0. Kept as the string: the engine converts
+  // it exactly to base units (coins × QTY_SCALE) with parseQty, the same check used here.
+  qty: z.string().refine(isValidQty, {
+    message: `qty must be a positive decimal coin amount with at most ${QTY_DECIMALS} decimals`,
+  }),
   price: z
     .string()
     .regex(/^\d+$/)
