@@ -1,11 +1,11 @@
 /**
- * Order card and position maths (docs/testing-strategy.md, invariants L1–L5, M1–M2, P1, F1–F2, R, U1).
+ * Order card and position maths (docs/testing-strategy.md, invariants L1–L5, M1–M2, P1, F1–F2, R, O6–O8).
  * Every expected value is worked out by hand in the comment beside it; nothing here calls the code to get an
  * expected value. Engine units: prices and money are USD × 1e8, quantity is whole base units, mmr is per-mille.
  */
 import { describe, expect, it } from 'bun:test';
 
-import { distanceToLiquidationPct, parseUsd, previewOrder, viewPosition } from './orderPreview';
+import { distanceToLiquidationPct, parseUsd, previewOrder, viewPosition, type OrderInput } from './orderPreview';
 
 const USD = 100_000_000n;
 
@@ -31,36 +31,41 @@ describe('parseUsd', () => {
 });
 
 describe('previewOrder', () => {
-  it('should size a long so its margin never exceeds the amount put in (U1)', () => {
-    // qty = floor(500 × 10 / 300) = floor(16.67) = 16; notional 16 × 300 = 4,800; margin 4,800 / 10 = 480 ≤ 500.
-    const p = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 10n,
-      price: 300n * USD,
-      available: 1_000n * USD,
-      isLimit: false,
-    });
+  // The order card sends a quantity (whole coins), not a margin amount. Defaults: a long market order for 50 coins
+  // at 10x, last trade 100, best bid 99 and best ask 100, with plenty available.
+  const book = { bestBid: 99n * USD, bestAsk: 100n * USD };
+  const order = (overrides: Partial<OrderInput> = {}): OrderInput => ({
+    ...market,
+    side: 'LONG',
+    type: 'MARKET',
+    qty: 50n,
+    leverage: 10n,
+    livePrice: 100n * USD,
+    limitPrice: null,
+    book,
+    available: 1_000_000n * USD,
+    ...overrides,
+  });
+
+  it('should price a market order at the live price: order value = qty × price, you pay = value / leverage (M1)', () => {
+    // 16 × 300 = 4,800 order value; 4,800 / 10 = 480 to pay.
+    const p = previewOrder(order({ qty: 16n, livePrice: 300n * USD, book: { bestBid: 299n * USD, bestAsk: 300n * USD } }));
     expect(p.qty).toBe(16n);
     expect(p.notional).toBe(4_800n * USD);
     expect(p.margin).toBe(480n * USD);
     expect(p.problem).toBeNull();
   });
 
+  it('should round what you pay up (M1, R)', () => {
+    // 1 × 100.00000001 / 3 = 33.33333333667 → 3,333,333,333.67 units → up to 3,333,333,334.
+    const p = previewOrder(order({ qty: 1n, leverage: 3n, livePrice: 10_000_000_001n }));
+    expect(p.margin).toBe(3_333_333_334n);
+  });
+
   it("should put a long's liquidation price where equity equals maintenance margin, rounded up (L1, R)", () => {
-    // qty = 500 × 10 / 100 = 50, IM = 500. Lp = (E·q − IM) / (q·(1 − m)) = (5,000 − 500) / (50 × 0.95) = 94.736842105…
+    // 50 × 100 = 5,000, IM = 500. Lp = (E·q − IM) / (q·(1 − m)) = (5,000 − 500) / (50 × 0.95) = 94.736842105…
     // Rounded up at 1e-8: 94.73684211. Distance (100 − 94.73684211) / 100 = 5.263157…%.
-    const p = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 10n,
-      price: 100n * USD,
-      available: 1_000n * USD,
-      isLimit: false,
-    });
-    expect(p.qty).toBe(50n);
+    const p = previewOrder(order());
     expect(p.liquidationPrice).toBe(9_473_684_211n);
     expect(p.distancePct).toBeCloseTo(5.2632, 3);
   });
@@ -68,134 +73,140 @@ describe('previewOrder', () => {
   it("should put a short's liquidation price above entry, rounded down (L1, L2, R)", () => {
     // Lp = (E·q + IM) / (q·(1 + m)) = 5,500 / 52.5 = 104.761904761…, rounded down at 1e-8: 104.76190476.
     // Distance (104.76190476 − 100) / 100 = 4.7619%.
-    const p = previewOrder({
-      ...market,
-      side: 'SHORT',
-      amount: 500n * USD,
-      leverage: 10n,
-      price: 100n * USD,
-      available: 1_000n * USD,
-      isLimit: false,
-    });
+    const p = previewOrder(order({ side: 'SHORT' }));
     expect(p.liquidationPrice).toBe(10_476_190_476n);
     expect(p.distancePct).toBeCloseTo(4.7619, 3);
   });
 
-  it('should move the liquidation price closer when leverage goes up (L4)', () => {
-    const at5 = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 5n,
-      price: 100n * USD,
-      available: 1_000n * USD,
-      isLimit: false,
-    });
-    const at10 = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 10n,
-      price: 100n * USD,
-      available: 1_000n * USD,
-      isLimit: false,
-    });
-    // 5x: Lp = (2,500 − 500) / (25 × 0.95) = 84.21; 10x: 94.74. Closer to the 100 entry at 10x.
+  it('should change what you pay but not the quantity when leverage moves, and move liquidation closer (L4)', () => {
+    // 5x: pay 5,000 / 5 = 1,000; Lp = (5,000 − 1,000) / 47.5 = 84.2105263… → up 84.21052632.
+    // 10x: pay 500; Lp 94.73684211. Closer to the 100 entry at 10x.
+    const at5 = previewOrder(order({ leverage: 5n }));
+    const at10 = previewOrder(order({ leverage: 10n }));
+    expect(at5.qty).toBe(50n);
+    expect(at10.qty).toBe(50n);
+    expect(at5.margin).toBe(1_000n * USD);
+    expect(at10.margin).toBe(500n * USD);
+    expect(at5.liquidationPrice).toBe(8_421_052_632n);
     expect(at5.liquidationPrice!).toBeLessThan(at10.liquidationPrice!);
-    expect(at5.distancePct!).toBeGreaterThan(at10.distancePct!);
   });
 
-  it('should charge the taker rate on a market order and the maker rate on a limit order, rounded up (F1, F2)', () => {
-    // Notional 5,000. Taker: 5,000 × 10 / 1e6 = 0.05 USD = 5,000,000 units. Maker: 5,000 × 5 / 1e6 = 0.025 = 2,500,000.
-    const taker = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 10n,
-      price: 100n * USD,
-      available: 1_000n * USD,
-      isLimit: false,
-    });
-    const maker = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 10n,
-      price: 100n * USD,
-      available: 1_000n * USD,
-      isLimit: true,
-    });
-    expect(taker.fee).toBe(5_000_000n);
-    expect(maker.fee).toBe(2_500_000n);
+  it('should price a waiting limit order and its liquidation at the limit price, not the live price', () => {
+    // Long limit 90, market 100: value 50 × 90 = 4,500, pay 450.
+    // Lp = (4,500 − 450) / (50 × 0.95) = 4,050 / 47.5 = 85.263157894… → up 85.26315790.
+    // Distance from the limit price: (90 − 85.2631579) / 90 = 5.263%.
+    const p = previewOrder(order({ type: 'LIMIT', limitPrice: 90n * USD }));
+    expect(p.price).toBe(90n * USD);
+    expect(p.notional).toBe(4_500n * USD);
+    expect(p.margin).toBe(450n * USD);
+    expect(p.marketable).toBe(false);
+    expect(p.liquidationPrice).toBe(8_526_315_790n);
+    expect(p.distancePct).toBeCloseTo(5.2632, 3);
   });
 
-  it('should report the smallest amount that buys one unit when the amount is too small', () => {
-    // BTC at 65,000 with 10x: 500 × 10 / 65,000 = 0.077 → qty 0. One unit needs 65,000 / 10 = 6,500 USD of margin.
-    const p = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 10n,
-      price: 65_000n * USD,
-      available: 10_000n * USD,
-      isLimit: false,
-    });
-    expect(p.qty).toBe(0n);
-    expect(p.problem).toEqual({ kind: 'below-minimum', minAmount: 6_500n * USD });
+  it('should charge the taker rate on a market order, rounded up (F1, F2)', () => {
+    // Value 5,000. Taker: 5,000 × 10 / 1e6 = 0.05 USD = 5,000,000 units.
+    const p = previewOrder(order());
+    expect(p.feeKind).toBe('taker');
+    expect(p.fee).toBe(5_000_000n);
+  });
+
+  it('should charge the maker rate on a limit order that waits (F1)', () => {
+    // Long limit 99 under the 100 ask waits. Value 4,950 × 5 / 1e6 = 0.02475 USD = 2,475,000 units.
+    const p = previewOrder(order({ type: 'LIMIT', limitPrice: 99n * USD }));
+    expect(p.marketable).toBe(false);
+    expect(p.feeKind).toBe('maker');
+    expect(p.fee).toBe(2_475_000n);
+  });
+
+  it('should charge the taker rate on a long limit exactly at the best ask, because it fills now (F1)', () => {
+    // The engine matches asks at or below the limit. Value 5,000 × 10 / 1e6 = 5,000,000 units.
+    const p = previewOrder(order({ type: 'LIMIT', limitPrice: 100n * USD }));
+    expect(p.marketable).toBe(true);
+    expect(p.feeKind).toBe('taker');
+    expect(p.fee).toBe(5_000_000n);
+  });
+
+  it('should charge the taker rate on a short limit exactly at the best bid (F1)', () => {
+    // Value 50 × 99 = 4,950 × 10 / 1e6 = 0.0495 USD = 4,950,000 units.
+    const p = previewOrder(order({ side: 'SHORT', type: 'LIMIT', limitPrice: 99n * USD }));
+    expect(p.marketable).toBe(true);
+    expect(p.fee).toBe(4_950_000n);
+  });
+
+  it('should accept exactly the minimum quantity', () => {
+    const p = previewOrder(order({ qty: 1n }));
+    expect(p.problem).toBeNull();
+  });
+
+  it('should report the minimum when the quantity rounds down to nothing', () => {
+    // "0.5" coins floors to 0 at the 1-coin step; the minimum is 1 coin.
+    const p = previewOrder(order({ qty: 0n }));
+    expect(p.problem).toEqual({ kind: 'below-minimum', min: 1n });
+    expect(p.liquidationPrice).toBeNull();
   });
 
   it("should refuse leverage above the market's cap (M2)", () => {
     // mmr 5% → max leverage = min(50, floor(1 / (2 × 0.05))) = 10.
-    const p = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 11n,
-      price: 100n * USD,
-      available: 1_000n * USD,
-      isLimit: false,
-    });
+    const p = previewOrder(order({ leverage: 11n }));
     expect(p.maxLeverage).toBe(10n);
     expect(p.problem).toEqual({ kind: 'leverage', max: 10n });
   });
 
-  it('should refuse an amount above what is available', () => {
-    const p = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 10n,
-      price: 100n * USD,
-      available: 499n * USD,
-      isLimit: false,
-    });
-    expect(p.problem).toEqual({ kind: 'insufficient', available: 499n * USD });
+  // The engine locks value / leverage + the taker fee, both rounded down, at the limit price for a limit order
+  // (engine.ts lockMargin), and only when available is strictly more than that (user.ts lockAmount).
+  it('should refuse a limit order whose lock is exactly the available balance', () => {
+    // Long limit 99 (waits): value 4,950. Lock = 4,950 / 10 + 4,950 × 10 / 1e6 = 495 + 0.0495 = 495.0495.
+    const needed = 49_504_950_000n;
+    const p = previewOrder(order({ type: 'LIMIT', limitPrice: 99n * USD, available: needed }));
+    expect(p.problem).toEqual({ kind: 'insufficient', available: needed, needed });
   });
 
-  it('should ask for an amount when none is entered', () => {
-    const p = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 0n,
-      leverage: 10n,
-      price: 100n * USD,
-      available: 1_000n * USD,
-      isLimit: false,
-    });
-    expect(p.problem).toEqual({ kind: 'no-amount' });
+  it('should accept a limit order when one engine unit more than the lock is available', () => {
+    const p = previewOrder(order({ type: 'LIMIT', limitPrice: 99n * USD, available: 49_504_950_001n }));
+    expect(p.problem).toBeNull();
+  });
+
+  it('should check a long market order against the lock at the best ask + 5%', () => {
+    // Lock price 100 + 5 = 105. Value 50 × 105 = 5,250. Lock = 525 + 5,250 × 10 / 1e6 = 525.0525.
+    // You pay is still shown at the live price (500), but 525.0525 must be available.
+    const short = previewOrder(order({ available: 52_505_250_000n }));
+    const enough = previewOrder(order({ available: 52_505_250_001n }));
+    expect(short.margin).toBe(500n * USD);
+    expect(short.problem).toEqual({ kind: 'insufficient', available: 52_505_250_000n, needed: 52_505_250_000n });
+    expect(enough.problem).toBeNull();
+  });
+
+  it('should check a short market order against the lock at the best bid − 5%', () => {
+    // Lock price 99 − 4.95 = 94.05. Value 50 × 94.05 = 4,702.5. Lock = 470.25 + 4,702.5 × 10 / 1e6 = 470.297025.
+    const p = previewOrder(order({ side: 'SHORT', available: 47_029_702_500n }));
+    expect(p.problem).toEqual({ kind: 'insufficient', available: 47_029_702_500n, needed: 47_029_702_500n });
+  });
+
+  it('should refuse a market order when nobody is on the other side of the book', () => {
+    // The engine rejects it ("NO SELL ORDERS"), so the card says so first.
+    const p = previewOrder(order({ book: { bestBid: 99n * USD, bestAsk: null } }));
+    expect(p.problem).toEqual({ kind: 'no-liquidity' });
+  });
+
+  it('should ask for a quantity when none is entered', () => {
+    const p = previewOrder(order({ qty: null }));
+    expect(p.problem).toEqual({ kind: 'no-quantity' });
     expect(p.liquidationPrice).toBeNull();
   });
 
-  it('should not preview without a price', () => {
-    const p = previewOrder({
-      ...market,
-      side: 'LONG',
-      amount: 500n * USD,
-      leverage: 10n,
-      price: 0n,
-      available: 1_000n * USD,
-      isLimit: false,
-    });
+  it('should ask for a limit price when a limit order has none', () => {
+    const p = previewOrder(order({ type: 'LIMIT', limitPrice: null }));
+    expect(p.problem).toEqual({ kind: 'no-limit-price' });
+  });
+
+  it('should refuse a limit price with cents, because the API takes whole USD', () => {
+    const p = previewOrder(order({ type: 'LIMIT', limitPrice: 99n * USD + 50_000_000n }));
+    expect(p.problem).toEqual({ kind: 'limit-not-whole' });
+  });
+
+  it('should wait for a price before previewing a market order', () => {
+    const p = previewOrder(order({ livePrice: null }));
     expect(p.problem).toEqual({ kind: 'no-price' });
   });
 });
