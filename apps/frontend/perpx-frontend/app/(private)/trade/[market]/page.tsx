@@ -5,7 +5,7 @@ import { LoginPrompt } from "@/components/LoginPrompt";
 import { MarketNotFound } from "@/components/MarketNotFound";
 import { ServerError } from "@/components/ServerError";
 import { API_BASE } from "@/lib/config";
-import { TradeWorkspace } from "@/components/TradeWorkspace";
+import { TradeScreen } from "@/components/trade/TradeScreen";
 import type { BackendMarket } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -78,9 +78,6 @@ export default async function TradePage({
   }
 
   return (
-    <TradeWorkspace
-      market={market}
-      userId={user.userId}
-    />
+    <TradeScreen market={market} isLoggedIn />
   );
 }
