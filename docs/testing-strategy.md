@@ -58,18 +58,6 @@ Known unit bugs, not yet fixed:
   keyed by id, so the update is dropped. Even if it matched, `BigInt("65000.10")` throws on the decimal string and the
   value is not scaled to 1e8. **Liquidations therefore never trigger from live prices.**
 
----|---|---|
-| Price | integer × `ENGINE_PRICE_SCALE` (1e8 per frontend `lib/format.ts`) | **verify against the engine** |
-| Maintenance margin rate (`mmr`) | per-mille: `mmr / 1000` (`Position.MMR_SCALE = 1000n`) | `packages/engine/structures/position.ts` |
-| Fee rate (`takerRate`, `makerRate`) | `rate / market.taxationScale`; engine passes `market.scale` as `taxationScale` | `market.ts` `calculatetax`, `apps/engine/index.ts:101` |
-| Leverage | integer multiple | `orderSchema` |
-
-Known inconsistencies to resolve with tests before any UI shows them:
-
-- `scripts/reset-prod-demo.ts` seeds `mmr: 50n`, which is **5%**. The design assumes 0.5%.
-- Fees: the seed gives `10 / 1_000_000` (0.001%), while the `createMarket` defaults give `5 / 100` (5%). Decide the
-  intended rate, then fix the data, not the formula.
-
 ---
 
 ## 3. Domain invariants
@@ -207,8 +195,11 @@ Each one is triaged as either a code bug (fix the code) or a test that contradic
   order used to keep margin locked for its unfilled quantity with no way to release it. Market orders are now
   immediate-or-cancel, and their lock is released once matching completes.
 
-After the fix (commit on `feat/redesign` agent branch): `apps/engine` **226 pass, 0 fail**, with 10 new tests in
+After the fix: `apps/engine` **226 pass, 0 fail**, with 10 new tests in
 `position.recovery.test.ts`, `scenarios/market-order-protection.test.ts` and `support/support.test.ts`.
+
+After step 0 was merged (`e83ec34`): `packages/domain` 67, `apps/engine` 256, `apps/backend` 17 and
+`apps/frontend/perpx-frontend` 136, all passing with 0 failures.
 
 ---
 
@@ -216,4 +207,4 @@ After the fix (commit on `feat/redesign` agent branch): `apps/engine` **226 pass
 
 | Date | Test | Why the test was wrong (domain reasoning) | Reviewed by |
 |---|---|---|---|
-| 2026-12-20 | `integration.test.ts` › `GET_CLOSED_POSITIONS` › "returns empty for user with no closed positions" (**removed**) | Not wrong, but obsolete: the feature was removed. The engine deletes positions when they close, so `getClosedPositions` could only ever return open positions (it ignored its `'CLOSED'` argument). The product owner decided there is no closed-position history (only open/closed orders), so the route, handler, engine event, `UserManager.getClosedPositions` and this test were removed together. No assertion was weakened to make code pass. | orchestrator to review |
+| 2026-12-20 | `integration.test.ts` › `GET_CLOSED_POSITIONS` › "returns empty for user with no closed positions" (**removed**) | Not wrong, but obsolete: the feature was removed. The engine deletes positions when they close, so `getClosedPositions` could only ever return open positions (it ignored its `'CLOSED'` argument). The product owner decided there is no closed-position history (only open/closed orders), so the route, handler, engine event, `UserManager.getClosedPositions` and this test were removed together. No assertion was weakened to make code pass. | orchestrator, 2026-12-21: approved |
