@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { API_BASE, WS_URL } from "@/lib/config";
-import { browserDeps, healthUrls, pollServices, quickCheck, type ProbeDeps } from "./probes";
+import { API_BASE, WS_URL } from '@/lib/config';
+import { browserDeps, healthUrls, pollServices, quickCheck, type ProbeDeps } from './probes';
 import {
   SERVICES,
   applyProbe,
@@ -12,12 +12,12 @@ import {
   shouldAutoContinue,
   type ServiceId,
   type WakingState,
-} from "./state";
+} from './state';
 
 /** How often the screen re-reads the clock for the progress line, the messages and the 60 s / 120 s states. */
 const TICK_MS = 250;
 
-export type WakingMode = "checking" | "waiting" | "done";
+export type WakingMode = 'checking' | 'waiting' | 'done';
 
 export type UseWakingOptions = {
   /**
@@ -35,7 +35,7 @@ export type UseWakingOptions = {
  * service is checked every 2 s on its own, until all are awake.
  */
 export function useWaking({ onReady, deps = browserDeps, urls }: UseWakingOptions) {
-  const [mode, setMode] = useState<WakingMode>("checking");
+  const [mode, setMode] = useState<WakingMode>('checking');
   const [state, setState] = useState<WakingState>(() => initialWaking(deps.timers.now()));
   const [now, setNow] = useState(() => deps.timers.now());
   const [round, setRound] = useState(0);
@@ -55,7 +55,7 @@ export function useWaking({ onReady, deps = browserDeps, urls }: UseWakingOption
   const finish = useCallback((waited: boolean) => {
     if (finished.current) return;
     finished.current = true;
-    setMode("done");
+    setMode('done');
     onReadyRef.current({ waited });
   }, []);
 
@@ -74,7 +74,7 @@ export function useWaking({ onReady, deps = browserDeps, urls }: UseWakingOption
       for (const service of SERVICES) next = applyProbe(next, service.id, awake[service.id], at);
       setState(next);
       setNow(at);
-      setMode("waiting");
+      setMode('waiting');
     });
     return () => {
       cancelled = true;
@@ -83,20 +83,24 @@ export function useWaking({ onReady, deps = browserDeps, urls }: UseWakingOption
 
   // 2. While waiting: poll each sleeping service; Try again starts a new round.
   useEffect(() => {
-    if (mode !== "waiting") return;
+    if (mode !== 'waiting') return;
     const { timers } = depsRef.current;
     const skip = SERVICES.filter((s) => stateRef.current.awake[s.id]).map((s) => s.id);
     return pollServices({
       urls: urlsRef.current,
       deps: depsRef.current,
       skip,
-      onResult: (service, ok) => setState((current) => applyProbe(current, service, ok, timers.now())),
+      onResult: (service, ok) => {
+        // Read the clock when the answer arrives, not later when React runs the updater.
+        const at = timers.now();
+        setState((current) => applyProbe(current, service, ok, at));
+      },
     });
   }, [mode, round]);
 
   // 3. The clock, for the time-based parts of the screen.
   useEffect(() => {
-    if (mode !== "waiting") return;
+    if (mode !== 'waiting') return;
     const { timers } = depsRef.current;
     let id: unknown;
     const tick = () => {
@@ -109,7 +113,7 @@ export function useWaking({ onReady, deps = browserDeps, urls }: UseWakingOption
 
   // 4. Auto-continue 2 s after the last service woke.
   useEffect(() => {
-    if (mode === "waiting" && shouldAutoContinue(state, now)) finish(true);
+    if (mode === 'waiting' && shouldAutoContinue(state, now)) finish(true);
   }, [mode, state, now, finish]);
 
   const retry = useCallback(() => {
